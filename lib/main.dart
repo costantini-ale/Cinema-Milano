@@ -36,7 +36,7 @@ class _MyAppState extends State<MyApp> {
       listenable: _themeController,
       builder: (context, child) {
         return MaterialApp(
-          title: 'Cinema Scraper',
+          title: 'CineMilano',
           theme: ThemeData(
             primarySwatch: Colors.blue,
             useMaterial3: true,

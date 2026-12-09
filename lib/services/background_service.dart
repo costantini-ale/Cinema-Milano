@@ -75,7 +75,7 @@ Future<void> _checkSchedules() async {
            const AndroidNotificationDetails androidPlatformChannelSpecifics =
               AndroidNotificationDetails(
             'cinema_scraper_channel',
-            'Cinema Scraper Notifications',
+            'CineMilano Notifications',
             channelDescription: 'Notifications for new movie showtimes',
             importance: Importance.max,
             priority: Priority.high,
