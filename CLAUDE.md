@@ -74,3 +74,17 @@ Four themes defined in `main.dart`: System Default, Light, Dark, and **Neon** (p
 - `minSdkVersion 24` (Flutter's minimum since it dropped API 21–23), core library desugaring enabled (needed for `java.time` APIs used by date formatting)
 - Permissions: `INTERNET`, `RECEIVE_BOOT_COMPLETED`, `SCHEDULE_EXACT_ALARM`
 - Calendar integration via `add_2_calendar`; long-press a showtime chip to add it to the device calendar
+
+## Agent skills
+
+### Issue tracker
+
+Issues are tracked in GitHub Issues on `costantini-ale/Cinema-Milano` via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-role vocabulary (needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
