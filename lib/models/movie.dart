@@ -6,6 +6,7 @@ class Movie {
   String? cast;
   String? plot;
   final String? specialEvent;
+  final int? tmdbId;
 
   Movie({
     required this.title,
@@ -15,6 +16,7 @@ class Movie {
     this.cast,
     this.plot,
     this.specialEvent,
+    this.tmdbId,
   });
 
   factory Movie.fromJson(Map<String, dynamic> json) {
@@ -26,6 +28,11 @@ class Movie {
       cast: json['cast'],
       plot: json['plot'],
       specialEvent: json['special_event'],
+      tmdbId: switch (json['tmdb_id']) {
+        final num n => n.toInt(),
+        final String s => int.tryParse(s),
+        _ => null,
+      },
     );
   }
   Map<String, dynamic> toJson() {
@@ -37,8 +44,13 @@ class Movie {
       'cast': cast,
       'plot': plot,
       'special_event': specialEvent,
+      'tmdb_id': tmdbId,
     };
   }
+
+  /// Letterboxd film page, or null when the TMDB id is unknown.
+  String? get letterboxdUrl =>
+      tmdbId == null || tmdbId! <= 0 ? null : 'https://letterboxd.com/tmdb/$tmdbId/';
 }
 
 class ShowTime {

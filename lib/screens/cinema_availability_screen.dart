@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:add_2_calendar/add_2_calendar.dart';
@@ -130,7 +131,7 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
 
   Future<void> _launchUrl(String urlString) async {
     final Uri url = Uri.parse(urlString);
-    if (!await launchUrl(url)) {
+    if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
       throw Exception('Could not launch $url');
     }
   }
@@ -203,6 +204,9 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
                           Text(_movieAvailability.movie.cast!),
                           const SizedBox(height: 8),
                         ],
+                        if (_movieAvailability.movie.letterboxdUrl
+                            case final url?)
+                          _LetterboxdButton(onPressed: () => _launchUrl(url)),
                       ],
                     ),
                   ),
@@ -413,6 +417,30 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Outlined button with the unmodified official Letterboxd dots decal.
+/// The `neg` variant is for dark backgrounds, `pos` for light ones.
+class _LetterboxdButton extends StatelessWidget {
+  final VoidCallback onPressed;
+
+  const _LetterboxdButton({required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final variant = dark ? 'neg' : 'pos';
+    return OutlinedButton.icon(
+      onPressed: onPressed,
+      icon: SvgPicture.asset(
+        'assets/letterboxd/letterboxd-decal-dots-$variant-rgb.svg',
+        width: 24,
+        height: 24,
+        excludeFromSemantics: true,
+      ),
+      label: const Text('View on Letterboxd'),
     );
   }
 }
