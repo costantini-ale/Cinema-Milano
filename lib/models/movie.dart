@@ -122,3 +122,44 @@ class MovieAvailability {
     };
   }
 }
+
+/// Shows starting at or after this time count as late shows. CityLife Anteo
+/// runs a promotion on screenings from 21:30.
+const lateShowStartMinutes = 21 * 60 + 30;
+
+/// Whether a showtime like `"21:45"` starts at or after 21:30.
+/// Unparseable times are never late shows.
+bool isLateShow(String time) {
+  final match = RegExp(r'^\s*(\d{1,2})[:.](\d{2})').firstMatch(time);
+  if (match == null) return false;
+  final minutes = int.parse(match[1]!) * 60 + int.parse(match[2]!);
+  return minutes >= lateShowStartMinutes;
+}
+
+extension LateShows on MovieAvailability {
+  /// Whether any cinema has a late show. With [date] or [cinemas], the late
+  /// show must also be on that date and at one of those cinemas.
+  bool hasLateShow({String? date, Set<String> cinemas = const {}}) =>
+      this.cinemas.any(
+        (c) =>
+            (date == null || c.date == date) &&
+            (cinemas.isEmpty || cinemas.contains(c.cinemaName)) &&
+            c.showtimes.any((s) => isLateShow(s.time)),
+      );
+
+  /// A copy keeping only late showtimes, without cinemas/dates left empty.
+  MovieAvailability onlyLateShows() => MovieAvailability(
+    movie: movie,
+    cinemas: [
+      for (final c in cinemas)
+        if (c.showtimes.any((s) => isLateShow(s.time)))
+          CinemaAvailability(
+            cinemaName: c.cinemaName,
+            date: c.date,
+            showtimes: c.showtimes.where((s) => isLateShow(s.time)).toList(),
+            version: c.version,
+            detailsUrl: c.detailsUrl,
+          ),
+    ],
+  );
+}

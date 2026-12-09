@@ -27,6 +27,7 @@ class _MovieListScreenState extends State<MovieListScreen>
   final Set<String> _selectedCinemas = {};
   Set<String> _favoriteMovieTitles = {};
   String? _selectedDateStr; // null = no filter
+  bool _lateShowsOnly = false; // only shows starting at or after 21:30
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
   late TabController _tabController;
@@ -125,6 +126,19 @@ class _MovieListScreenState extends State<MovieListScreen>
         filtered = filtered
             .where(
               (movie) => movie.cinemas.any((c) => c.date == _selectedDateStr),
+            )
+            .toList();
+      }
+
+      // Late shows (Now Showing only): the late show must also be on the
+      // selected date and at one of the selected cinemas.
+      if (applyDateFilter && _lateShowsOnly) {
+        filtered = filtered
+            .where(
+              (movie) => movie.hasLateShow(
+                date: _selectedDateStr,
+                cinemas: _selectedCinemas,
+              ),
             )
             .toList();
       }
@@ -390,6 +404,23 @@ class _MovieListScreenState extends State<MovieListScreen>
                                 children: [
                                   Padding(
                                     padding: const EdgeInsets.only(right: 6),
+                                    child: FilterChip(
+                                      avatar: const Icon(
+                                        Icons.nightlight_round,
+                                        size: 18,
+                                      ),
+                                      label: const Text('From 21:30'),
+                                      tooltip:
+                                          'Only shows starting at 21:30 or later',
+                                      selected: _lateShowsOnly,
+                                      showCheckmark: false,
+                                      onSelected: (value) => setState(
+                                        () => _lateShowsOnly = value,
+                                      ),
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 6),
                                     child: ChoiceChip(
                                       label: const Text('All'),
                                       selected: _selectedDateStr == null,
@@ -498,8 +529,14 @@ class _MovieListScreenState extends State<MovieListScreen>
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) =>
-                        CinemaAvailabilityScreen(movieAvailability: movieAvail),
+                    // With the late-show filter on, the detail screen lists
+                    // only late showtimes. The card keeps the full data so a
+                    // favorite is saved with every showtime.
+                    builder: (context) => CinemaAvailabilityScreen(
+                      movieAvailability: key == 'nowShowing' && _lateShowsOnly
+                          ? movieAvail.onlyLateShows()
+                          : movieAvail,
+                    ),
                   ),
                 );
               },
