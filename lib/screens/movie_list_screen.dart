@@ -7,6 +7,8 @@ import '../services/theme_service.dart';
 import 'cinema_availability_screen.dart';
 import 'favorites_screen.dart';
 import 'settings_screen.dart';
+import '../services/update_service.dart';
+import '../widgets/update_dialog.dart';
 
 class MovieListScreen extends StatefulWidget {
   final ThemeController themeController;
@@ -29,6 +31,20 @@ class _MovieListScreenState extends State<MovieListScreen>
   final TextEditingController _searchController = TextEditingController();
   late TabController _tabController;
 
+  /// Silent launch-time update check; failures are ignored.
+  Future<void> _checkForUpdate() async {
+    if (!UpdateService.isSupported) return;
+    try {
+      if (!await UpdateService.autoCheckEnabled()) return;
+      final release = await UpdateService.checkForUpdate(respectSkipped: true);
+      if (release != null && mounted) {
+        await showUpdateDialog(context, release);
+      }
+    } catch (e) {
+      debugPrint('Update check failed: $e');
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -38,6 +54,7 @@ class _MovieListScreenState extends State<MovieListScreen>
       setState(() {}); // Rebuild when tab changes to show/hide date picker
     });
     _refreshMovies();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdate());
     _loadFavorites();
   }
 

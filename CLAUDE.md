@@ -38,12 +38,14 @@ lib/
 │   ├── api_service.dart             # HTTP client — all network calls
 │   ├── theme_service.dart           # ChangeNotifier theme state (persisted via SharedPreferences)
 │   ├── favorites_service.dart       # Favorites list (SharedPreferences, JSON)
-│   └── background_service.dart      # Workmanager task: checks favorites for new showtimes every 2h
+│   ├── background_service.dart      # Workmanager task: checks favorites for new showtimes every 2h
+│   └── update_service.dart          # In-app updates: GitHub latest release → download APK → system installer
+├── widgets/update_dialog.dart       # "Update available" dialog (changelog, progress, install)
 └── screens/
     ├── movie_list_screen.dart        # Main screen: tabbed Current / Coming Soon grid
     ├── cinema_availability_screen.dart  # Movie detail + showtime list per cinema/date
     ├── favorites_screen.dart         # 2-column grid of saved favorites
-    └── settings_screen.dart          # Theme picker
+    └── settings_screen.dart          # Theme picker + Updates section
 ```
 
 ### Data flow
@@ -72,8 +74,15 @@ Four themes defined in `main.dart`: System Default, Light, Dark, and **Neon** (p
 - Gradle 9 / AGP 9 need **JDK 17 or newer**. If your default JDK is older, run `flutter config --jdk-dir <path-to-jdk-17>`.
 - `proguard-rules.pro` is picked up automatically by the Flutter Gradle plugin for release builds; don't list it in `build.gradle.kts`.
 - `minSdkVersion 24` (Flutter's minimum since it dropped API 21–23), core library desugaring enabled (needed for `java.time` APIs used by date formatting)
-- Permissions: `INTERNET`, `RECEIVE_BOOT_COMPLETED`, `SCHEDULE_EXACT_ALARM`
+- Permissions: `INTERNET`, `RECEIVE_BOOT_COMPLETED`, `SCHEDULE_EXACT_ALARM`, `REQUEST_INSTALL_PACKAGES`
 - Calendar integration via `add_2_calendar`; long-press a showtime chip to add it to the device calendar
+
+### Releases and in-app updates
+
+The app updates itself from the latest GitHub release of `costantini-ale/Cinema-Milano` (first `.apk` asset). `MainActivity.kt` exposes the `cinema_milano/updater` channel that opens the system installer via a `FileProvider` (`res/xml/update_file_paths.xml`). For an update to install:
+
+- The tag must match the `version:` name in `pubspec.yaml` (`v0.0.4` ↔ `version: 0.0.4+4`), and the build number (versionCode) must go up every release.
+- Every release APK must be signed with the same key as the installed app. Release builds currently use the debug keystore of the maintainer's machine, so APKs built elsewhere (or in CI) cannot update existing installs.
 
 ## Agent skills
 
