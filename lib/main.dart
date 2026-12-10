@@ -1,4 +1,8 @@
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:flutter/material.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 import 'screens/movie_list_screen.dart';
 import 'services/theme_service.dart';
 import 'theme/app_theme.dart';
@@ -6,8 +10,12 @@ import 'theme/app_theme.dart';
 import 'package:workmanager/workmanager.dart';
 import 'services/background_service.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Dates follow the device locale (e.g. "sab 14 mar" on an Italian phone).
+  final locale = PlatformDispatcher.instance.locale.toString();
+  await initializeDateFormatting(locale);
+  Intl.defaultLocale = locale;
   Workmanager().initialize(
     callbackDispatcher,
     isInDebugMode: true, // Set to false in production

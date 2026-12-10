@@ -3,8 +3,10 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:add_2_calendar/add_2_calendar.dart';
 import '../models/movie.dart';
+import '../services/showtime_dates.dart';
 import '../services/showtime_parser.dart';
 import '../widgets/cinema_group_card.dart';
+import '../widgets/date_screenings.dart';
 import '../widgets/movie_details_header.dart';
 
 class CinemaAvailabilityScreen extends StatefulWidget {
@@ -13,10 +15,14 @@ class CinemaAvailabilityScreen extends StatefulWidget {
   /// Hero scope of the tapped grid tile; see `posterHeroTag`.
   final String heroScope;
 
+  /// Clock for "today" / "tomorrow" (injectable for tests).
+  final DateTime? now;
+
   const CinemaAvailabilityScreen({
     super.key,
     required this.movieAvailability,
     this.heroScope = '',
+    this.now,
   });
 
   @override
@@ -27,6 +33,10 @@ class CinemaAvailabilityScreen extends StatefulWidget {
 class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
   late MovieAvailability _movieAvailability;
   final Map<String, bool> _expandedCinemas = {};
+  bool _byCinema = false;
+  DateTime? _selectedDay;
+
+  DateTime get _now => widget.now ?? DateTime.now();
 
   @override
   void initState() {
@@ -133,60 +143,119 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
               heroScope: widget.heroScope,
             ),
             const Divider(),
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Showtimes',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
-            ),
-            // Cinemas and Showtimes (grouped by cinema)
-            Builder(
-              builder: (context) {
-                final groupedCinemas = _groupCinemasByName();
-                final cinemaNames = groupedCinemas.keys.toList();
-
-                return ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: cinemaNames.length,
-                  itemBuilder: (context, index) {
-                    final cinemaName = cinemaNames[index];
-                    return CinemaGroupCard(
-                      cinemaName: cinemaName,
-                      availabilities: groupedCinemas[cinemaName]!,
-                      expanded:
-                          _expandedCinemas[cinemaName] ??
-                          (cinemaNames.length == 1 ||
-                              CinemaGroupCard.hasScreeningToday(
-                                groupedCinemas[cinemaName]!,
-                              )),
-                      onToggle: () {
-                        final current =
-                            _expandedCinemas[cinemaName] ??
-                            (cinemaNames.length == 1 ||
-                                CinemaGroupCard.hasScreeningToday(
-                                  groupedCinemas[cinemaName]!,
-                                ));
-                        setState(() {
-                          _expandedCinemas[cinemaName] = !current;
-                        });
-                      },
-                      onLaunchUrl: _launchUrl,
-                      onAddToCalendar: _addToCalendar,
-                    );
-                  },
-                );
-              },
-            ),
+            _buildShowtimesHeader(),
+            if (_byCinema) _buildByCinema() else _buildByDate(),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildShowtimesHeader() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Showtimes',
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+          SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: false, label: Text('By date')),
+              ButtonSegment(value: true, label: Text('By cinema')),
+            ],
+            selected: {_byCinema},
+            onSelectionChanged: (v) => setState(() => _byCinema = v.first),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildByDate() {
+    final now = _now;
+    final days = showDays(_movieAvailability.cinemas, now);
+    if (days.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(
+          'No upcoming showtimes for this film.',
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      );
+    }
+    final selected = days.contains(_selectedDay) ? _selectedDay! : days.first;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DateSelector(
+          days: days,
+          selected: selected,
+          now: now,
+          onSelected: (d) => setState(() => _selectedDay = d),
+        ),
+        DayScreeningsList(
+          screenings: screeningsOn(selected, _movieAvailability.cinemas, now),
+          date: DateFormat('dd/MM/yyyy').format(selected),
+          onLaunchUrl: _launchUrl,
+          onAddToCalendar: _addToCalendar,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildByCinema() {
+    return Column(
+      children: [
+        // Cinemas and Showtimes (grouped by cinema)
+        Builder(
+          builder: (context) {
+            final groupedCinemas = _groupCinemasByName();
+            final cinemaNames = groupedCinemas.keys.toList();
+
+            return ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: cinemaNames.length,
+              itemBuilder: (context, index) {
+                final cinemaName = cinemaNames[index];
+                return CinemaGroupCard(
+                  cinemaName: cinemaName,
+                  availabilities: groupedCinemas[cinemaName]!,
+                  expanded:
+                      _expandedCinemas[cinemaName] ??
+                      (cinemaNames.length == 1 ||
+                          CinemaGroupCard.hasScreeningToday(
+                            groupedCinemas[cinemaName]!,
+                            now: _now,
+                          )),
+                  onToggle: () {
+                    final current =
+                        _expandedCinemas[cinemaName] ??
+                        (cinemaNames.length == 1 ||
+                            CinemaGroupCard.hasScreeningToday(
+                              groupedCinemas[cinemaName]!,
+                            ));
+                    setState(() {
+                      _expandedCinemas[cinemaName] = !current;
+                    });
+                  },
+                  onLaunchUrl: _launchUrl,
+                  onAddToCalendar: _addToCalendar,
+                );
+              },
+            );
+          },
+        ),
+      ],
     );
   }
 }

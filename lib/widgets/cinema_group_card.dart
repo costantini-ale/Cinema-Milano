@@ -1,10 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/movie.dart';
+import '../services/showtime_dates.dart';
 import '../services/showtime_parser.dart';
 import '../theme/app_theme.dart';
 import 'poster_card.dart';
 import 'showtime_chip.dart';
+
+/// Screening-version badge (e.g. "VO") with a tooltip and screen-reader label
+/// explaining what it means.
+class VersionBadge extends StatelessWidget {
+  final String version;
+
+  const VersionBadge({super.key, required this.version});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: versionExplanation(version),
+    triggerMode: TooltipTriggerMode.tap,
+    child: CinemaBadge(label: version, color: context.cinemaColors.versionTag),
+  );
+}
 
 /// One cinema (and version) with its collapsible list of dates and showtimes.
 class CinemaGroupCard extends StatelessWidget {
@@ -109,10 +125,7 @@ class CinemaGroupCard extends StatelessWidget {
                     ),
                     if (firstCinema.version != null) ...[
                       const SizedBox(width: 8),
-                      CinemaBadge(
-                        label: firstCinema.version!,
-                        color: context.cinemaColors.versionTag,
-                      ),
+                      VersionBadge(version: firstCinema.version!),
                     ],
                     Icon(expanded ? Icons.expand_less : Icons.expand_more),
                   ],
