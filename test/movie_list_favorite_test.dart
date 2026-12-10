@@ -23,7 +23,13 @@ class _SlowStore extends FakeFavoritesStore {
 void main() {
   Finder add() => find.bySemanticsLabel('Add to favorites');
   Finder remove() => find.bySemanticsLabel('Remove from favorites');
-  FakeMovieSource source() => FakeMovieSource(current: [movieAt('Dune')]);
+  FakeMovieSource source() => FakeMovieSource(
+    current: [
+      movieAt('Dune', [
+        cinemaOn('Anteo', '10/03/2026', ['21:00']),
+      ]),
+    ],
+  );
 
   // Stories 47-49.
   testWidgets('heart flips immediately, before the save completes', (t) async {
