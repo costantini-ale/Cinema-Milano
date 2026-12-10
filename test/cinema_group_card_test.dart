@@ -37,6 +37,37 @@ Future<void> pumpCard(
 }
 
 void main() {
+  testWidgets('collapsed card with nothing upcoming shows a hint', (
+    tester,
+  ) async {
+    await pumpCard(tester, [
+      avail('Anteo', '10/03/2026', ['12:00']),
+    ]);
+    expect(find.textContaining('No more showtimes today'), findsOneWidget);
+  });
+
+  test('hasScreeningToday requires an upcoming showtime today', () {
+    final now = DateTime(2026, 3, 10, 15, 0);
+    expect(
+      CinemaGroupCard.hasScreeningToday([
+        avail('Anteo', '10/03/2026', ['12:00']),
+      ], now: now),
+      isFalse,
+    );
+    expect(
+      CinemaGroupCard.hasScreeningToday([
+        avail('Anteo', '10/03/2026', ['12:00', '21:00']),
+      ], now: now),
+      isTrue,
+    );
+    expect(
+      CinemaGroupCard.hasScreeningToday([
+        avail('Anteo', '11/03/2026', ['21:00']),
+      ], now: now),
+      isFalse,
+    );
+  });
+
   testWidgets('collapsed card shows the next 3 upcoming showtimes', (
     tester,
   ) async {

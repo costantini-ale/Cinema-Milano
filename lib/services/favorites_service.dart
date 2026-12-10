@@ -18,9 +18,11 @@ class FavoritesService {
   Future<void> toggleFavorite(MovieAvailability movie) async {
     final prefs = await SharedPreferences.getInstance();
     final favorites = await getFavorites();
-    
-    final index = favorites.indexWhere((m) => m.movie.title == movie.movie.title);
-    
+
+    final index = favorites.indexWhere(
+      (m) => m.movie.title == movie.movie.title,
+    );
+
     if (index >= 0) {
       // Remove
       favorites.removeAt(index);
@@ -28,19 +30,27 @@ class FavoritesService {
       // Add
       favorites.add(movie);
     }
-    
-    await prefs.setString(_favoritesKey, json.encode(favorites.map((e) => e.toJson()).toList()));
+
+    await prefs.setString(
+      _favoritesKey,
+      json.encode(favorites.map((e) => e.toJson()).toList()),
+    );
   }
 
   Future<void> updateFavorite(MovieAvailability movie) async {
     final prefs = await SharedPreferences.getInstance();
     final favorites = await getFavorites();
-    
-    final index = favorites.indexWhere((m) => m.movie.title == movie.movie.title);
-    
+
+    final index = favorites.indexWhere(
+      (m) => m.movie.title == movie.movie.title,
+    );
+
     if (index >= 0) {
       favorites[index] = movie;
-      await prefs.setString(_favoritesKey, json.encode(favorites.map((e) => e.toJson()).toList()));
+      await prefs.setString(
+        _favoritesKey,
+        json.encode(favorites.map((e) => e.toJson()).toList()),
+      );
     }
   }
 

@@ -53,8 +53,10 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
               final movieAvail = movies[index];
               final movie = movieAvail.movie;
 
+              final heroScope = 'favorites-$index';
               return PosterCard(
                 movie: movie,
+                heroScope: heroScope,
                 topRight: IconButton(
                   icon: Icon(
                     Icons.favorite,
@@ -70,6 +72,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                     context,
                     MaterialPageRoute(
                       builder: (context) => CinemaAvailabilityScreen(
+                        heroScope: heroScope,
                         movieAvailability: movieAvail,
                       ),
                     ),

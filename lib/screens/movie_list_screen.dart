@@ -515,8 +515,10 @@ class _MovieListScreenState extends State<MovieListScreen>
           final movieAvail = movies[index];
           final movie = movieAvail.movie;
 
+          final heroScope = '$key-$index';
           return PosterCard(
             movie: movie,
+            heroScope: heroScope,
             subtitle:
                 'Available at: ${movieAvail.cinemas.map((c) => c.cinemaName).join(', ')}',
             topRight: movie.specialEvent != null
@@ -537,6 +539,7 @@ class _MovieListScreenState extends State<MovieListScreen>
                   // only late showtimes. The card keeps the full data so a
                   // favorite is saved with every showtime.
                   builder: (context) => CinemaAvailabilityScreen(
+                    heroScope: heroScope,
                     movieAvailability: key == 'nowShowing' && _lateShowsOnly
                         ? movieAvail.onlyLateShows()
                         : movieAvail,

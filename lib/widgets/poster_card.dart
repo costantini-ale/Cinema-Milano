@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import '../models/movie.dart';
 import '../theme/app_theme.dart';
 
-/// Hero tag shared by the grid poster and the details header.
-Object posterHeroTag(Movie movie) => 'poster-${movie.title}';
+/// Hero tag shared by the grid poster and the details header. [scope] must be
+/// unique per tile on screen (e.g. list key + index) so duplicate titles never
+/// collide; pass the same value to the details screen.
+Object posterHeroTag(Movie movie, [String scope = '']) =>
+    'poster-$scope-${movie.title}';
 
 /// Poster tile used in the movie and favorites grids: poster on top, title
 /// (and optional subtitle) below, with slots for overlays in the top corners.
@@ -16,6 +19,7 @@ class PosterCard extends StatelessWidget {
     this.subtitle,
     this.topLeft,
     this.topRight,
+    this.heroScope = '',
   });
 
   final Movie movie;
@@ -27,6 +31,9 @@ class PosterCard extends StatelessWidget {
 
   /// Overlay in the top-right corner (e.g. an [EventBadge]).
   final Widget? topRight;
+
+  /// Makes the poster's Hero tag unique per tile; see [posterHeroTag].
+  final String heroScope;
 
   /// Grid delegate shared by every poster grid.
   static const gridDelegate = SliverGridDelegateWithFixedCrossAxisCount(
@@ -51,7 +58,10 @@ class PosterCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Hero(tag: posterHeroTag(movie), child: _poster(context)),
+                  Hero(
+                    tag: posterHeroTag(movie, heroScope),
+                    child: _poster(context),
+                  ),
                   if (topRight != null)
                     Positioned(top: 8, right: 8, child: topRight!),
                   if (topLeft != null)
@@ -165,18 +175,33 @@ class FavoriteHeart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Semantics(
+      label: isFavorite ? 'Remove from favorites' : 'Add to favorites',
+      button: true,
+      excludeSemantics: true,
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: Colors.black.withOpacity(0.5),
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          isFavorite ? Icons.favorite : Icons.favorite_border,
-          color: isFavorite ? context.cinemaColors.favorite : Colors.white,
-          size: 20,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: Colors.black.withOpacity(0.5),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                isFavorite ? Icons.favorite : Icons.favorite_border,
+                color: isFavorite
+                    ? context.cinemaColors.favorite
+                    : Colors.white,
+                size: 20,
+              ),
+            ),
+          ),
         ),
       ),
     );

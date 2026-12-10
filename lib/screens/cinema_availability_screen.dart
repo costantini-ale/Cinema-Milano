@@ -10,7 +10,14 @@ import '../widgets/movie_details_header.dart';
 class CinemaAvailabilityScreen extends StatefulWidget {
   final MovieAvailability movieAvailability;
 
-  const CinemaAvailabilityScreen({super.key, required this.movieAvailability});
+  /// Hero scope of the tapped grid tile; see `posterHeroTag`.
+  final String heroScope;
+
+  const CinemaAvailabilityScreen({
+    super.key,
+    required this.movieAvailability,
+    this.heroScope = '',
+  });
 
   @override
   State<CinemaAvailabilityScreen> createState() =>
@@ -123,6 +130,7 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
             MovieDetailsHeader(
               movie: _movieAvailability.movie,
               onLaunchUrl: _launchUrl,
+              heroScope: widget.heroScope,
             ),
             const Divider(),
             Padding(
