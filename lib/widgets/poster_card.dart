@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../models/movie.dart';
 import '../theme/app_theme.dart';
 
+/// Hero tag shared by the grid poster and the details header.
+Object posterHeroTag(Movie movie) => 'poster-${movie.title}';
+
 /// Poster tile used in the movie and favorites grids: poster on top, title
 /// (and optional subtitle) below, with slots for overlays in the top corners.
 class PosterCard extends StatelessWidget {
@@ -48,7 +51,7 @@ class PosterCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  _poster(context),
+                  Hero(tag: posterHeroTag(movie), child: _poster(context)),
                   if (topRight != null)
                     Positioned(top: 8, right: 8, child: topRight!),
                   if (topLeft != null)
