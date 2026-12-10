@@ -38,13 +38,6 @@ class CinemaGroupCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final firstCinema = availabilities.first;
 
-    // Get booking URL from first showtime if available
-    final bookingUrl =
-        firstCinema.showtimes.isNotEmpty &&
-            firstCinema.showtimes.first.bookingUrl != null
-        ? firstCinema.showtimes.first.bookingUrl
-        : null;
-
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
       child: Padding(
@@ -70,19 +63,6 @@ class CinemaGroupCard extends StatelessWidget {
                     CinemaBadge(
                       label: firstCinema.version!,
                       color: context.cinemaColors.versionTag,
-                    ),
-                  ],
-                  if (bookingUrl != null) ...[
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.open_in_new,
-                        size: 16,
-                        color: Colors.blue,
-                      ),
-                      onPressed: () => onLaunchUrl(bookingUrl),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
                     ),
                   ],
                   Icon(expanded ? Icons.expand_less : Icons.expand_more),
@@ -112,12 +92,12 @@ class CinemaGroupCard extends StatelessWidget {
                         children: cinema.showtimes.map((showtime) {
                           return ShowtimeChip(
                             time: showtime.time,
-                            onLongPress: () => onAddToCalendar(
+                            onAddToCalendar: () => onAddToCalendar(
                               cinema.cinemaName,
                               cinema.date,
                               showtime.time,
                             ),
-                            onTap: showtime.bookingUrl != null
+                            onBook: showtime.bookingUrl != null
                                 ? () => onLaunchUrl(showtime.bookingUrl!)
                                 : null,
                           );

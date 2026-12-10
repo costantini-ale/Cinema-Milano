@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:add_2_calendar/add_2_calendar.dart';
 import '../models/movie.dart';
@@ -43,7 +44,7 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
   ) async {
     final eventDateTime = parseShowtime(date, time, now: DateTime.now());
     if (eventDateTime == null) {
-      _showCalendarFailure('could not read the showtime date or time');
+      _showCalendarFailure("couldn't read the showtime date or time");
       return;
     }
 
@@ -68,7 +69,8 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Added to calendar: ${_movieAvailability.movie.title} at $time',
+              'Added to calendar: ${_movieAvailability.movie.title}, '
+              '${DateFormat('EEE d MMM, HH:mm').format(eventDateTime)}',
             ),
             backgroundColor: Colors.green,
           ),
@@ -80,9 +82,17 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
   }
 
   Future<void> _launchUrl(String urlString) async {
-    final Uri url = Uri.parse(urlString);
-    if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
-      throw Exception('Could not launch $url');
+    var launched = false;
+    try {
+      launched = await launchUrl(
+        Uri.parse(urlString),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {}
+    if (!launched && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Couldn't open the link.")));
     }
   }
 
@@ -123,21 +133,6 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
                   const Text(
                     'Showtimes',
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.info_outline,
-                        size: 14,
-                        color: Colors.grey[600],
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Long-press a showtime to add to calendar',
-                        style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-                      ),
-                    ],
                   ),
                 ],
               ),
