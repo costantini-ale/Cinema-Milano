@@ -75,7 +75,6 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
         );
       }
     } catch (e) {
-      print('Error adding to calendar: $e');
       _showCalendarFailure('$e');
     }
   }

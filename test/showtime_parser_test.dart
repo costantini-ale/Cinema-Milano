@@ -30,6 +30,12 @@ void main() {
       expect(parse('05/04/2026', '18:00'), DateTime(2026, 4, 5, 18, 0));
     });
 
+    test('out-of-range dd/MM/yyyy reports failure', () {
+      expect(parse('31/02/2025', '18:00'), isNull);
+      expect(parse('10/13/2025', '18:00'), isNull);
+      expect(parse('00/01/2025', '18:00'), isNull);
+    });
+
     test('ISO dates', () {
       expect(parse('2026-04-19', '18:00'), DateTime(2026, 4, 19, 18, 0));
     });
@@ -55,6 +61,14 @@ void main() {
     test('12 AM is midnight and 12 PM is noon', () {
       expect(parse('today', '12:15 AM'), DateTime(2026, 3, 10, 0, 15));
       expect(parse('today', '12:15 PM'), DateTime(2026, 3, 10, 12, 15));
+    });
+
+    test('tolerates suffixes and alternate separators', () {
+      expect(parse('today', '21:15 (VO)'), DateTime(2026, 3, 10, 21, 15));
+      expect(parse('today', '20:30h'), DateTime(2026, 3, 10, 20, 30));
+      expect(parse('today', '20.30'), DateTime(2026, 3, 10, 20, 30));
+      expect(parse('today', '7:30PM'), DateTime(2026, 3, 10, 19, 30));
+      expect(parse('today', '7:30 pm'), DateTime(2026, 3, 10, 19, 30));
     });
 
     test('unparseable time reports failure', () {

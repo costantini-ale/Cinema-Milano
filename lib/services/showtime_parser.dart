@@ -23,14 +23,17 @@ DateTime? _parseDay(String date, DateTime now) {
     final d = int.tryParse(parts[0]);
     final m = int.tryParse(parts[1]);
     final y = int.tryParse(parts[2]);
-    if (d != null && m != null && y != null) return DateTime(y, m, d);
+    if (d != null && m != null && y != null) {
+      final date = DateTime(y, m, d);
+      if (date.year == y && date.month == m && date.day == d) return date;
+    }
   }
   return null;
 }
 
 (int, int)? _parseClock(String time) {
   final match = RegExp(
-    r'^(\d{1,2}):(\d{2})\s*([AaPp][Mm])?$',
+    r'^(\d{1,2})[:.](\d{2})\s*([AaPp][Mm])?',
   ).firstMatch(time.trim());
   if (match == null) return null;
   var hour = int.parse(match.group(1)!);
