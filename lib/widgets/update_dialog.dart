@@ -138,7 +138,9 @@ class _UpdateDialogState extends State<_UpdateDialog> {
               Text(
                 _message!,
                 style: TextStyle(
-                  color: _stage == _Stage.error ? theme.colorScheme.error : null,
+                  color: _stage == _Stage.error
+                      ? theme.colorScheme.error
+                      : null,
                 ),
               ),
             ],

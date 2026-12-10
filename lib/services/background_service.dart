@@ -20,7 +20,7 @@ Future<void> _checkSchedules() async {
   final favoritesService = FavoritesService();
   final apiService = ApiService();
   final flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
-  
+
   const AndroidInitializationSettings initializationSettingsAndroid =
       AndroidInitializationSettings('@mipmap/ic_launcher');
   const InitializationSettings initializationSettings = InitializationSettings(
@@ -32,58 +32,61 @@ Future<void> _checkSchedules() async {
     final favorites = await favoritesService.getFavorites();
     if (favorites.isEmpty) return;
 
-    // Fetch latest movies. 
+    // Fetch latest movies.
     // We assume getMovies() returns the general list of movies with upcoming showtimes.
-    // If specific date filtering is needed, we might need to iterate dates, 
+    // If specific date filtering is needed, we might need to iterate dates,
     // but usually the main endpoint returns relevant current/upcoming info.
-    final latestMovies = await apiService.getMovies(); 
-    
+    final latestMovies = await apiService.getMovies();
+
     for (var fav in favorites) {
       try {
         final latestMovie = latestMovies.firstWhere(
           (m) => m.movie.title == fav.movie.title,
         );
-        
+
         bool hasNewShowtimes = false;
         List<String> newTimes = [];
 
         for (var latestCinema in latestMovie.cinemas) {
-           var favCinema = fav.cinemas.firstWhere(
-             (c) => c.cinemaName == latestCinema.cinemaName && c.date == latestCinema.date,
-             orElse: () => CinemaAvailability(cinemaName: '', date: '', showtimes: []),
-           );
-           
-           if (favCinema.cinemaName.isEmpty) {
-             // New cinema or date
-             if (latestCinema.showtimes.isNotEmpty) {
-               hasNewShowtimes = true;
-               newTimes.add('${latestCinema.cinemaName} (${latestCinema.date})');
-             }
-           } else {
-             // Compare showtimes
-             final favTimes = favCinema.showtimes.map((s) => s.time).toSet();
-             for (var showtime in latestCinema.showtimes) {
-               if (!favTimes.contains(showtime.time)) {
-                 hasNewShowtimes = true;
-                 newTimes.add('${latestCinema.cinemaName} ${showtime.time}');
-               }
-             }
-           }
+          var favCinema = fav.cinemas.firstWhere(
+            (c) =>
+                c.cinemaName == latestCinema.cinemaName &&
+                c.date == latestCinema.date,
+            orElse: () =>
+                CinemaAvailability(cinemaName: '', date: '', showtimes: []),
+          );
+
+          if (favCinema.cinemaName.isEmpty) {
+            // New cinema or date
+            if (latestCinema.showtimes.isNotEmpty) {
+              hasNewShowtimes = true;
+              newTimes.add('${latestCinema.cinemaName} (${latestCinema.date})');
+            }
+          } else {
+            // Compare showtimes
+            final favTimes = favCinema.showtimes.map((s) => s.time).toSet();
+            for (var showtime in latestCinema.showtimes) {
+              if (!favTimes.contains(showtime.time)) {
+                hasNewShowtimes = true;
+                newTimes.add('${latestCinema.cinemaName} ${showtime.time}');
+              }
+            }
+          }
         }
 
         if (hasNewShowtimes) {
-           const AndroidNotificationDetails androidPlatformChannelSpecifics =
+          const AndroidNotificationDetails androidPlatformChannelSpecifics =
               AndroidNotificationDetails(
-            'cinema_scraper_channel',
-            'CineMilano Notifications',
-            channelDescription: 'Notifications for new movie showtimes',
-            importance: Importance.max,
-            priority: Priority.high,
-            showWhen: true,
-          );
+                'cinema_scraper_channel',
+                'CineMilano Notifications',
+                channelDescription: 'Notifications for new movie showtimes',
+                importance: Importance.max,
+                priority: Priority.high,
+                showWhen: true,
+              );
           const NotificationDetails platformChannelSpecifics =
               NotificationDetails(android: androidPlatformChannelSpecifics);
-          
+
           await flutterLocalNotificationsPlugin.show(
             fav.movie.title.hashCode,
             'New Showtimes for ${fav.movie.title}',
@@ -93,13 +96,11 @@ Future<void> _checkSchedules() async {
 
           await favoritesService.updateFavorite(latestMovie);
         }
-
       } catch (e) {
         // Movie not found in latest list
         continue;
       }
     }
-
   } catch (e) {
     print('Error in background task: $e');
   }

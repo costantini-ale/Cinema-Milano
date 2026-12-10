@@ -10,6 +10,9 @@ class MovieDetailsHeader extends StatefulWidget {
   final Movie movie;
   final void Function(String url) onLaunchUrl;
 
+  /// Hero scope of the tapped grid tile; see [posterHeroTag].
+  final String heroScope;
+
   /// Key of the fixed-size poster box.
   static const posterKey = ValueKey('details-poster');
 
@@ -17,6 +20,7 @@ class MovieDetailsHeader extends StatefulWidget {
     super.key,
     required this.movie,
     required this.onLaunchUrl,
+    this.heroScope = '',
   });
 
   @override
@@ -140,7 +144,7 @@ class _MovieDetailsHeaderState extends State<MovieDetailsHeader> {
     );
     final url = widget.movie.posterUrl;
     return Hero(
-      tag: posterHeroTag(widget.movie),
+      tag: posterHeroTag(widget.movie, widget.heroScope),
       child: SizedBox(
         key: MovieDetailsHeader.posterKey,
         width: _posterWidth,

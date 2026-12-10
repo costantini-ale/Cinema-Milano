@@ -5,12 +5,20 @@ import 'package:app/models/movie.dart';
 import 'package:app/widgets/movie_details_header.dart';
 import 'package:app/widgets/poster_card.dart';
 
-Future<void> pumpHeader(WidgetTester tester, Movie movie) {
+Future<void> pumpHeader(
+  WidgetTester tester,
+  Movie movie, {
+  String heroScope = '',
+}) {
   return tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
         body: SingleChildScrollView(
-          child: MovieDetailsHeader(movie: movie, onLaunchUrl: (_) {}),
+          child: MovieDetailsHeader(
+            movie: movie,
+            onLaunchUrl: (_) {},
+            heroScope: heroScope,
+          ),
         ),
       ),
     ),
@@ -64,18 +72,50 @@ void main() {
 
   testWidgets('poster hero tag matches the grid card', (tester) async {
     final movie = Movie(title: 'Dune');
-    await pumpHeader(tester, movie);
+    await pumpHeader(tester, movie, heroScope: 'nowShowing-3');
     final header = tester.widget<Hero>(find.byType(Hero));
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: SizedBox(
             height: 300,
-            child: PosterCard(movie: movie, onTap: () {}),
+            child: PosterCard(
+              movie: movie,
+              onTap: () {},
+              heroScope: 'nowShowing-3',
+            ),
           ),
         ),
       ),
     );
     expect(tester.widget<Hero>(find.byType(Hero)).tag, header.tag);
+  });
+
+  test('hero tags differ for duplicate titles in different tiles', () {
+    final movie = Movie(title: 'Dune');
+    expect(posterHeroTag(movie, 'a-0'), isNot(posterHeroTag(movie, 'a-1')));
+  });
+
+  testWidgets('favorite heart is labelled and a 48dp target', (tester) async {
+    final handle = tester.ensureSemantics();
+    var taps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: FavoriteHeart(isFavorite: false, onTap: () => taps++),
+          ),
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Add to favorites'), findsOneWidget);
+    final size = tester.getSize(find.byType(FavoriteHeart));
+    expect(size.width, greaterThanOrEqualTo(48));
+    expect(size.height, greaterThanOrEqualTo(48));
+    await tester.tapAt(
+      tester.getTopLeft(find.byType(FavoriteHeart)) + const Offset(2, 2),
+    );
+    expect(taps, 1);
+    handle.dispose();
   });
 }

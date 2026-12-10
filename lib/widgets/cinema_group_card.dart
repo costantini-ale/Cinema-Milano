@@ -39,14 +39,14 @@ class CinemaGroupCard extends StatelessWidget {
     }
   }
 
-  /// Whether any showtime in [availabilities] is dated today.
+  /// Whether a showtime in [availabilities] is still to come today.
   static bool hasScreeningToday(
     List<CinemaAvailability> availabilities, {
     DateTime? now,
   }) {
     final n = now ?? DateTime.now();
-    return availabilities.any((a) {
-      final d = parseShowtime(a.date, '00:00', now: n);
+    return upcoming(availabilities, n, limit: 1).any((u) {
+      final d = parseShowtime(u.cinema.date, u.showtime.time, now: n);
       return d != null &&
           d.year == n.year &&
           d.month == n.month &&
@@ -123,7 +123,17 @@ class CinemaGroupCard extends StatelessWidget {
               Builder(
                 builder: (context) {
                   final next = upcoming(availabilities, now ?? DateTime.now());
-                  if (next.isEmpty) return const SizedBox.shrink();
+                  if (next.isEmpty) {
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 8.0),
+                      child: Text(
+                        'No more showtimes today \u2014 tap to see all',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    );
+                  }
                   return Padding(
                     padding: const EdgeInsets.only(top: 8.0),
                     child: Wrap(
