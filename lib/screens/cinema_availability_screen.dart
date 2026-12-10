@@ -3,11 +3,13 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:add_2_calendar/add_2_calendar.dart';
 import '../models/movie.dart';
+import '../services/favorites_service.dart';
 import '../services/showtime_dates.dart';
 import '../services/showtime_parser.dart';
 import '../widgets/cinema_group_card.dart';
 import '../widgets/date_screenings.dart';
 import '../widgets/movie_details_header.dart';
+import '../widgets/poster_card.dart';
 
 class CinemaAvailabilityScreen extends StatefulWidget {
   final MovieAvailability movieAvailability;
@@ -41,6 +43,8 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
   final Map<String, bool> _expandedCinemas = {};
   bool _byCinema = false;
   DateTime? _selectedDay;
+  final FavoritesService _favoritesService = FavoritesService();
+  bool _isFavorite = false;
 
   DateTime get _now => widget.now ?? DateTime.now();
 
@@ -48,6 +52,19 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
   void initState() {
     super.initState();
     _movieAvailability = widget.movieAvailability;
+    _loadFavorite();
+  }
+
+  Future<void> _loadFavorite() async {
+    final fav = await _favoritesService.isFavorite(
+      _movieAvailability.movie.title,
+    );
+    if (mounted) setState(() => _isFavorite = fav);
+  }
+
+  Future<void> _toggleFavorite() async {
+    await _favoritesService.toggleFavorite(_movieAvailability);
+    await _loadFavorite();
   }
 
   void _showCalendarFailure(String message) {
@@ -141,7 +158,12 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_movieAvailability.movie.title)),
+      appBar: AppBar(
+        title: Text(_movieAvailability.movie.title),
+        actions: [
+          FavoriteHeart(isFavorite: _isFavorite, onTap: _toggleFavorite),
+        ],
+      ),
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -191,15 +213,7 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
     final now = _now;
     final days = showDays(_movieAvailability.cinemas, now);
     if (days.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.all(16),
-        child: Text(
-          'No upcoming showtimes for this film.',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
-      );
+      return _buildEmptyState();
     }
     final selected = days.contains(_selectedDay) ? _selectedDay! : days.first;
     return Column(
@@ -218,6 +232,50 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
           onAddToCalendar: _addToCalendar,
         ),
       ],
+    );
+  }
+
+  Widget _buildEmptyState() {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('No upcoming showtimes for this film.', style: muted),
+          const SizedBox(height: 12),
+          if (_isFavorite)
+            Row(
+              children: [
+                Icon(
+                  Icons.notifications_active,
+                  size: 20,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    "We'll notify you when showtimes appear.",
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+                TextButton(
+                  onPressed: _toggleFavorite,
+                  child: const Text('Turn off'),
+                ),
+              ],
+            )
+          else
+            OutlinedButton.icon(
+              onPressed: _toggleFavorite,
+              icon: const Icon(Icons.notifications_none),
+              label: const Text('Alert me'),
+            ),
+        ],
+      ),
     );
   }
 
