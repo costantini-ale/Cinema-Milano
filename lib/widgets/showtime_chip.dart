@@ -90,7 +90,11 @@ class ShowtimeChip extends StatelessWidget {
           onTap: onTap,
           onLongPress: onLongPress,
           borderRadius: BorderRadius.circular(16),
+          // Shrink-wrap: a bare Center takes the Wrap's full width, so every
+          // chip would claim its own row.
           child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
             child: Chip(
               key: disabled ? const ValueKey('showtime-chip-disabled') : null,
               label: Text(time),

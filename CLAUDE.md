@@ -97,3 +97,7 @@ Default five-role vocabulary (needs-triage, needs-info, ready-for-agent, ready-f
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Design work
+
+Any UI change (widgets, screens, themes) must go through the `impeccable` skill: invoke it with the Skill tool and complete its context and craft-floor steps before editing UI code. Follow PRODUCT.md and DESIGN.md. If an issue lists Impeccable commands under "Design guidance", invoke each one; do not implement the design from the ticket text alone. Finish UI work with `/impeccable polish`.

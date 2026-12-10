@@ -90,7 +90,7 @@ class DayScreeningsList extends StatelessWidget {
             const SizedBox(height: 4),
             Wrap(
               spacing: 8,
-              runSpacing: 4,
+              runSpacing: 0,
               children: [
                 for (final s in screenings[i].showtimes)
                   ShowtimeChip(

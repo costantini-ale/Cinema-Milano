@@ -148,7 +148,7 @@ class CinemaGroupCard extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 8.0),
                     child: Wrap(
                       spacing: 8.0,
-                      runSpacing: 4.0,
+                      runSpacing: 0,
                       children: [
                         for (final n in next)
                           ShowtimeChip(
@@ -186,7 +186,7 @@ class CinemaGroupCard extends StatelessWidget {
                       const SizedBox(height: 6),
                       Wrap(
                         spacing: 8.0,
-                        runSpacing: 4.0,
+                        runSpacing: 0,
                         children: cinema.showtimes.map((showtime) {
                           return ShowtimeChip(
                             time: showtime.time,
