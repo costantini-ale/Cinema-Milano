@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/movie.dart';
+import 'favorites_store.dart';
 
-class FavoritesService {
+class FavoritesService implements FavoritesStore {
   static const String _favoritesKey = 'favorite_movies';
 
+  @override
   Future<List<MovieAvailability>> getFavorites() async {
     final prefs = await SharedPreferences.getInstance();
     final String? favoritesJson = prefs.getString(_favoritesKey);
@@ -16,6 +18,7 @@ class FavoritesService {
   }
 
   /// Toggles [movie]; returns whether it is a favorite afterwards.
+  @override
   Future<bool> toggleFavorite(MovieAvailability movie) async {
     final prefs = await SharedPreferences.getInstance();
     final favorites = await getFavorites();

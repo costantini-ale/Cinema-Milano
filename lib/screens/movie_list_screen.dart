@@ -3,6 +3,9 @@ import 'package:intl/intl.dart';
 import '../models/movie.dart';
 import '../services/api_service.dart';
 import '../services/favorites_service.dart';
+import '../services/favorites_store.dart';
+import '../services/filter_preferences_store.dart';
+import '../services/movie_source.dart';
 import '../services/theme_service.dart';
 import 'cinema_availability_screen.dart';
 import 'favorites_screen.dart';
@@ -14,7 +17,27 @@ import '../widgets/update_dialog.dart';
 class MovieListScreen extends StatefulWidget {
   final ThemeController themeController;
 
-  const MovieListScreen({super.key, required this.themeController});
+  /// Where movies come from; defaults to the HTTP [ApiService].
+  final MovieSource? movieSource;
+
+  /// Favorites persistence; defaults to [FavoritesService].
+  final FavoritesStore? favoritesStore;
+
+  /// Persistence for the filter choices; defaults to an in-memory store, so
+  /// filters reset on every launch.
+  final FilterPreferencesStore? filterPreferencesStore;
+
+  /// Clock used for "Today" / "Tomorrow" labels; defaults to [DateTime.now].
+  final DateTime Function()? now;
+
+  const MovieListScreen({
+    super.key,
+    required this.themeController,
+    this.movieSource,
+    this.favoritesStore,
+    this.filterPreferencesStore,
+    this.now,
+  });
 
   @override
   State<MovieListScreen> createState() => _MovieListScreenState();
@@ -23,8 +46,11 @@ class MovieListScreen extends StatefulWidget {
 class _MovieListScreenState extends State<MovieListScreen>
     with SingleTickerProviderStateMixin {
   late Future<List<List<MovieAvailability>>> _moviesFuture;
-  final ApiService _apiService = ApiService();
-  final FavoritesService _favoritesService = FavoritesService();
+  late final MovieSource _movieSource = widget.movieSource ?? ApiService();
+  late final FavoritesStore _favoritesService =
+      widget.favoritesStore ?? FavoritesService();
+  late final FilterPreferencesStore _preferencesStore =
+      widget.filterPreferencesStore ?? InMemoryFilterPreferencesStore();
   final Set<String> _selectedCinemas = {};
   Set<String> _favoriteMovieTitles = {};
   String? _selectedDateStr; // null = no filter
@@ -50,7 +76,6 @@ class _MovieListScreenState extends State<MovieListScreen>
   @override
   void initState() {
     super.initState();
-    print('=== MovieListScreen initState called ===');
     _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(() {
       setState(() {}); // Rebuild when tab changes to show/hide date picker
@@ -58,17 +83,38 @@ class _MovieListScreenState extends State<MovieListScreen>
     _refreshMovies();
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdate());
     _loadFavorites();
+    _loadPreferences();
   }
 
   void _refreshMovies() {
     setState(() {
-      setState(() {
-        _moviesFuture = Future.wait([
-          _apiService.getCurrentMovies(),
-          _apiService.getComingSoonMovies(),
-        ]);
-      });
+      _moviesFuture = Future.wait([
+        _movieSource.getCurrentMovies(),
+        _movieSource.getComingSoonMovies(),
+      ]);
     });
+  }
+
+  Future<void> _loadPreferences() async {
+    final prefs = await _preferencesStore.load();
+    if (!mounted) return;
+    setState(() {
+      _selectedCinemas
+        ..clear()
+        ..addAll(prefs.selectedCinemas);
+      _lateShowsOnly = prefs.lateShowsOnly;
+      _selectedDateStr = prefs.selectedDate;
+    });
+  }
+
+  void _savePreferences() {
+    _preferencesStore.save(
+      FilterPreferences(
+        selectedCinemas: {..._selectedCinemas},
+        lateShowsOnly: _lateShowsOnly,
+        selectedDate: _selectedDateStr,
+      ),
+    );
   }
 
   Future<void> _loadFavorites() async {
@@ -94,7 +140,7 @@ class _MovieListScreenState extends State<MovieListScreen>
   String _formatDateChip(String dateStr) {
     try {
       final date = DateTime.parse(dateStr);
-      final now = DateTime.now();
+      final now = (widget.now ?? DateTime.now)();
       final today = DateTime(now.year, now.month, now.day);
       final d = DateTime(date.year, date.month, date.day);
       if (d == today) return 'Today';
@@ -173,7 +219,7 @@ class _MovieListScreenState extends State<MovieListScreen>
 
       return filtered;
     } catch (e) {
-      print('Error filtering movies: $e');
+      debugPrint('Error filtering movies: $e');
       return []; // Return empty list on error to avoid crash
     }
   }
@@ -203,6 +249,7 @@ class _MovieListScreenState extends State<MovieListScreen>
                             _selectedCinemas.remove(cinema);
                           }
                         });
+                        _savePreferences();
                       },
                     );
                   }).toList(),
@@ -215,6 +262,7 @@ class _MovieListScreenState extends State<MovieListScreen>
                     setStateDialog(() {
                       _selectedCinemas.clear();
                     });
+                    _savePreferences();
                   },
                 ),
                 TextButton(
@@ -416,9 +464,10 @@ class _MovieListScreenState extends State<MovieListScreen>
                                           'Only shows starting at 21:30 or later',
                                       selected: _lateShowsOnly,
                                       showCheckmark: false,
-                                      onSelected: (value) => setState(
-                                        () => _lateShowsOnly = value,
-                                      ),
+                                      onSelected: (value) => setState(() {
+                                        _lateShowsOnly = value;
+                                        _savePreferences();
+                                      }),
                                     ),
                                   ),
                                   Padding(
@@ -426,9 +475,10 @@ class _MovieListScreenState extends State<MovieListScreen>
                                     child: ChoiceChip(
                                       label: const Text('All'),
                                       selected: _selectedDateStr == null,
-                                      onSelected: (_) => setState(
-                                        () => _selectedDateStr = null,
-                                      ),
+                                      onSelected: (_) => setState(() {
+                                        _selectedDateStr = null;
+                                        _savePreferences();
+                                      }),
                                     ),
                                   ),
                                   ...availableDates.map(
@@ -437,9 +487,10 @@ class _MovieListScreenState extends State<MovieListScreen>
                                       child: ChoiceChip(
                                         label: Text(_formatDateChip(d)),
                                         selected: _selectedDateStr == d,
-                                        onSelected: (_) => setState(
-                                          () => _selectedDateStr = d,
-                                        ),
+                                        onSelected: (_) => setState(() {
+                                          _selectedDateStr = d;
+                                          _savePreferences();
+                                        }),
                                       ),
                                     ),
                                   ),
@@ -480,6 +531,7 @@ class _MovieListScreenState extends State<MovieListScreen>
                           setState(() {
                             _selectedCinemas.clear();
                           });
+                          _savePreferences();
                         },
                       ),
                     ),
