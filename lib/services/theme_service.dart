@@ -1,12 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-enum AppTheme {
-  system,
-  light,
-  dark,
-  neon,
-}
+enum AppTheme { system, light, dark, neon }
 
 class ThemeController with ChangeNotifier {
   static const String _themeKey = 'app_theme';

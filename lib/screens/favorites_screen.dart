@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../models/movie.dart';
 import '../services/favorites_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/poster_card.dart';
 import 'cinema_availability_screen.dart';
 
 class FavoritesScreen extends StatefulWidget {
@@ -29,9 +31,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Favorites'),
-      ),
+      appBar: AppBar(title: const Text('Favorites')),
       body: FutureBuilder<List<MovieAvailability>>(
         future: _favoritesFuture,
         builder: (context, snapshot) {
@@ -47,83 +47,37 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
 
           return GridView.builder(
             padding: const EdgeInsets.all(8.0),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              childAspectRatio: 0.7,
-              crossAxisSpacing: 8.0,
-              mainAxisSpacing: 8.0,
-            ),
+            gridDelegate: PosterCard.gridDelegateOf(context, subtitleLines: 0),
             itemCount: movies.length,
             itemBuilder: (context, index) {
               final movieAvail = movies[index];
               final movie = movieAvail.movie;
 
-              return Card(
-                clipBehavior: Clip.antiAlias,
-                elevation: 2,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: InkWell(
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) =>
-                            CinemaAvailabilityScreen(movieAvailability: movieAvail),
-                      ),
-                    ).then((_) => _loadFavorites()); // Refresh on return
-                  },
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            movie.posterUrl != null
-                                ? Image.network(
-                                    movie.posterUrl!,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (context, error, stackTrace) =>
-                                        Container(
-                                      color: Colors.grey[300],
-                                      child: const Icon(Icons.movie, size: 50),
-                                    ),
-                                  )
-                                : Container(
-                                    color: Colors.grey[300],
-                                    child: const Icon(Icons.movie, size: 50),
-                                  ),
-                            Positioned(
-                              top: 8,
-                              right: 8,
-                              child: IconButton(
-                                icon: const Icon(Icons.favorite, color: Colors.red),
-                                onPressed: () async {
-                                  await _favoritesService.toggleFavorite(movieAvail);
-                                  _loadFavorites();
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: Text(
-                          movie.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ),
-                    ],
+              final heroScope = 'favorites-$index';
+              return PosterCard(
+                movie: movie,
+                heroScope: heroScope,
+                topRight: IconButton(
+                  icon: Icon(
+                    Icons.favorite,
+                    color: context.cinemaColors.favorite,
                   ),
+                  onPressed: () async {
+                    await _favoritesService.toggleFavorite(movieAvail);
+                    _loadFavorites();
+                  },
                 ),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => CinemaAvailabilityScreen(
+                        heroScope: heroScope,
+                        movieAvailability: movieAvail,
+                      ),
+                    ),
+                  ).then((_) => _loadFavorites()); // Refresh on return
+                },
               );
             },
           );

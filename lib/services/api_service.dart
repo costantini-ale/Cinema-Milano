@@ -2,8 +2,9 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import '../models/movie.dart';
+import 'movie_source.dart';
 
-class ApiService {
+class ApiService implements MovieSource {
   // Get API URL from Dart defines or use production as default.
   // Override for local dev:
   //   Android Emulator: flutter run --dart-define=API_URL=http://10.0.2.2:8001
@@ -46,6 +47,7 @@ class ApiService {
     }
   }
 
+  @override
   Future<List<MovieAvailability>> getCurrentMovies() async {
     try {
       final uri = Uri.parse('$baseUrl/movies/current');
@@ -71,6 +73,7 @@ class ApiService {
     }
   }
 
+  @override
   Future<List<MovieAvailability>> getComingSoonMovies() async {
     try {
       final uri = Uri.parse('$baseUrl/movies/comingsoon');
