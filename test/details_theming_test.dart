@@ -1,0 +1,68 @@
+import 'dart:io';
+
+import 'package:app/theme/app_theme.dart';
+import 'package:app/widgets/showtime_chip.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('Neon theme', () {
+    final neon = AppThemes.neon();
+
+    test('cards are framed in cyan with a cyan glow', () {
+      final card = neon.cardTheme;
+      final shape = card.shape! as RoundedRectangleBorder;
+      expect(shape.side.color, NeonColors.cyan);
+      expect(card.shadowColor!.toARGB32() & 0x00FFFFFF, 0x0000FFFF);
+    });
+
+    test('chips are framed in cyan with a cyan glow', () {
+      final chip = neon.chipTheme;
+      expect(chip.side?.color, NeonColors.cyan);
+      expect(chip.shadowColor!.toARGB32() & 0x00FFFFFF, 0x0000FFFF);
+      expect(chip.elevation, greaterThan(0));
+    });
+
+    test('snack bar actions are pink', () {
+      expect(neon.snackBarTheme.actionTextColor, NeonColors.pink);
+    });
+  });
+
+  group('Light and Dark carry no Neon-only styling', () {
+    for (final theme in [AppThemes.light(), AppThemes.dark()]) {
+      test('${theme.brightness} chips and snack bars are stock', () {
+        expect(theme.chipTheme.side, isNull);
+        expect(theme.chipTheme.shadowColor, isNull);
+        expect(theme.snackBarTheme.actionTextColor, isNull);
+        expect(theme.cardTheme.shadowColor, isNull);
+      });
+    }
+  });
+
+  testWidgets('showtime chip falls through to the Neon chip theme', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppThemes.neon(),
+        home: Scaffold(
+          body: ShowtimeChip(
+            time: '20:30',
+            onBook: () {},
+            onAddToCalendar: () {},
+          ),
+        ),
+      ),
+    );
+    expect(tester.widget<Chip>(find.byType(Chip)).side, isNull);
+    final ctx = tester.element(find.byType(Chip));
+    expect(Theme.of(ctx).chipTheme.side?.color, NeonColors.cyan);
+  });
+
+  test('details screen has no literal Colors.* usage', () {
+    final src = File(
+      'lib/screens/cinema_availability_screen.dart',
+    ).readAsStringSync();
+    expect(RegExp(r'\bColors\.').hasMatch(src), isFalse);
+  });
+}

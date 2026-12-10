@@ -165,6 +165,20 @@ abstract final class AppThemes {
       elevation: 4,
       shadowColor: NeonColors.cyan.withOpacity(0.4),
     ),
+    chipTheme: ChipThemeData(
+      side: const BorderSide(color: NeonColors.cyan, width: 1),
+      elevation: 3,
+      shadowColor: NeonColors.cyan.withOpacity(0.4),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      actionTextColor: NeonColors.pink,
+      backgroundColor: NeonColors.card,
+      contentTextStyle: const TextStyle(color: NeonColors.text),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: NeonColors.cyan, width: 1),
+      ),
+    ),
     useMaterial3: true,
     extensions: const [CinemaColors.standard],
   );
