@@ -218,8 +218,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Dun');
       await tester.pump();
-      await tester.tap(find.byIcon(Icons.refresh));
+      await tester.fling(find.text('Dune'), const Offset(0, 400), 1000);
       await tester.pumpAndSettle();
+      expect(source.currentCalls, 2);
       expect(find.text('Dune'), findsOneWidget);
       expect(find.text('Heat'), findsNothing);
     });

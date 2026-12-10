@@ -34,7 +34,8 @@ void main() {
       );
       expect(title, findsOneWidget);
       expect(find.text('Movies'), findsNothing);
-      final style = tester.widget<Text>(title).style ??
+      final style =
+          tester.widget<Text>(title).style ??
           DefaultTextStyle.of(tester.element(title)).style;
       if (e.key == 'Neon') {
         expect(style.fontFamily, 'Courier');
