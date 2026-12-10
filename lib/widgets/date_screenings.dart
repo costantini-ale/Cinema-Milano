@@ -32,6 +32,9 @@ class DateSelector extends StatelessWidget {
           child: ChoiceChip(
             label: Text(dayLabel(days[i], now)),
             selected: days[i] == selected,
+            // Navigation, not a showtime: no Neon glow (selection reads by fill).
+            elevation: 0,
+            shadowColor: Colors.transparent,
             onSelected: (_) => onSelected(days[i]),
           ),
         ),

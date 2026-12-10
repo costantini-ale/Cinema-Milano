@@ -59,6 +59,29 @@ void main() {
     expect(Theme.of(ctx).chipTheme.side?.color, NeonColors.cyan);
   });
 
+  testWidgets('disabled showtime chip does not glow in Neon', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppThemes.neon(),
+        home: Scaffold(
+          body: ShowtimeChip(time: '20:30', onAddToCalendar: () {}),
+        ),
+      ),
+    );
+    final chip = tester.widget<Chip>(find.byType(Chip));
+    expect(chip.elevation, 0);
+    expect(chip.shadowColor, Colors.transparent);
+  });
+
+  test('Neon segmented toggle is pink when selected', () {
+    final style = AppThemes.neon().segmentedButtonTheme.style!;
+    expect(
+      style.foregroundColor!.resolve({WidgetState.selected}),
+      NeonColors.pink,
+    );
+    expect(AppThemes.light().segmentedButtonTheme.style, isNull);
+  });
+
   test('details screen has no literal Colors.* usage', () {
     final src = File(
       'lib/screens/cinema_availability_screen.dart',

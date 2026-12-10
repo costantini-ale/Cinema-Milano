@@ -32,6 +32,8 @@ class ShowtimeChip extends StatelessWidget {
             if (onBook != null)
               ListTile(
                 minTileHeight: 48,
+                iconColor: Theme.of(sheetContext).colorScheme.primary,
+                textColor: Theme.of(sheetContext).colorScheme.primary,
                 leading: const Icon(Icons.open_in_new),
                 title: const Text('Book'),
                 onTap: () {
@@ -75,6 +77,9 @@ class ShowtimeChip extends StatelessWidget {
             side: disabled
                 ? BorderSide(color: scheme.onSurface.withValues(alpha: 0.12))
                 : null,
+            // A disabled time must not glow in Neon: light means "bookable".
+            elevation: disabled ? 0 : null,
+            shadowColor: disabled ? Colors.transparent : null,
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
         ),

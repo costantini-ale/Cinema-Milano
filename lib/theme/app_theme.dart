@@ -170,6 +170,23 @@ abstract final class AppThemes {
       elevation: 3,
       shadowColor: NeonColors.cyan.withOpacity(0.4),
     ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        side: const WidgetStatePropertyAll(
+          BorderSide(color: NeonColors.cyan, width: 1),
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? NeonColors.pink
+              : NeonColors.cyan,
+        ),
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? NeonColors.pink.withOpacity(0.15)
+              : Colors.transparent,
+        ),
+      ),
+    ),
     snackBarTheme: SnackBarThemeData(
       actionTextColor: NeonColors.pink,
       backgroundColor: NeonColors.card,
