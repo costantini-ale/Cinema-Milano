@@ -163,15 +163,17 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
   Widget _buildShowtimesHeader() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      child: Row(
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 16,
+        runSpacing: 8,
         children: [
-          Expanded(
-            child: Text(
-              'Showtimes',
-              style: Theme.of(
-                context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-            ),
+          Text(
+            'Showtimes',
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
           ),
           SegmentedButton<bool>(
             showSelectedIcon: false,
@@ -258,6 +260,7 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
                       _expandedCinemas[cinemaName] = !current;
                     });
                   },
+                  now: _now,
                   onLaunchUrl: _launchUrl,
                   onAddToCalendar: _addToCalendar,
                 );

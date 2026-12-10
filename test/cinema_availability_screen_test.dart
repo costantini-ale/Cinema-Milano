@@ -1,3 +1,4 @@
+import 'dart:ui' show Tristate;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,13 +21,21 @@ CinemaAvailability _a(
 
 Future<void> _pumpShowtimes(
   WidgetTester tester,
-  List<CinemaAvailability> cinemas,
-) {
-  tester.view.physicalSize = const Size(800, 2400);
+  List<CinemaAvailability> cinemas, {
+  Size size = const Size(800, 2400),
+  double textScale = 1,
+}) {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   return tester.pumpWidget(
     MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
       home: CinemaAvailabilityScreen(
         now: DateTime(2026, 3, 10, 15, 0),
         movieAvailability: MovieAvailability(
@@ -78,6 +87,50 @@ void dateViewTests() {
   testWidgets('version badge explains itself', (tester) async {
     await _pumpShowtimes(tester, data);
     expect(find.byTooltip(versionExplanation('VO')), findsOneWidget);
+  });
+
+  testWidgets('by-cinema headings use the by-date day labels', (tester) async {
+    await _pumpShowtimes(tester, data);
+    await tester.tap(find.text('By cinema'));
+    await tester.pumpAndSettle();
+    expect(find.text('Today'), findsWidgets);
+    expect(find.text('Sat 14 Mar'), findsWidgets);
+    expect(find.textContaining('Saturday'), findsNothing);
+  });
+
+  testWidgets('a single cinema starts expanded in by-cinema', (tester) async {
+    await _pumpShowtimes(tester, [
+      _a('Anteo', '14/03/2026', ['18:15']),
+    ]);
+    await tester.tap(find.text('By cinema'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sat 14 Mar'), findsOneWidget);
+    expect(find.text('18:15'), findsOneWidget);
+  });
+
+  testWidgets('showtimes header does not overflow at 2x text', (tester) async {
+    await _pumpShowtimes(
+      tester,
+      data,
+      size: const Size(360, 800),
+      textScale: 2,
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Showtimes'), findsOneWidget);
+    expect(find.text('By cinema'), findsOneWidget);
+  });
+
+  testWidgets('toggle and date chips expose selected state', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pumpShowtimes(tester, data);
+    bool selected(String text) =>
+        tester.getSemantics(find.text(text)).flagsCollection.isSelected ==
+        Tristate.isTrue;
+    expect(selected('By date'), isTrue);
+    expect(selected('By cinema'), isFalse);
+    expect(selected('Today'), isTrue);
+    expect(selected('Sat 14 Mar'), isFalse);
+    handle.dispose();
   });
 
   testWidgets('no screenings shows an empty state', (tester) async {

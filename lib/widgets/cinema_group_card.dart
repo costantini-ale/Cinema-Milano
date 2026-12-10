@@ -46,13 +46,10 @@ class CinemaGroupCard extends StatelessWidget {
     this.now,
   });
 
-  static String _formatDate(String dateStr) {
-    try {
-      final date = DateTime.parse(dateStr);
-      return DateFormat('EEEE, d MMM').format(date); // e.g. "Saturday, 19 Apr"
-    } catch (_) {
-      return dateStr;
-    }
+  static String _formatDate(String dateStr, DateTime now) {
+    final d = parseShowtime(dateStr, '00:00', now: now);
+    if (d == null) return dateStr;
+    return dayLabel(DateTime(d.year, d.month, d.day), now);
   }
 
   /// Whether a showtime in [availabilities] is still to come today.
@@ -117,10 +114,8 @@ class CinemaGroupCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         cinemaName,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                     ),
                     if (firstCinema.version != null) ...[
@@ -181,10 +176,9 @@ class CinemaGroupCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _formatDate(cinema.date),
-                        style: const TextStyle(
+                        _formatDate(cinema.date, now ?? DateTime.now()),
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w600,
-                          fontSize: 14,
                         ),
                       ),
                       const SizedBox(height: 6),
