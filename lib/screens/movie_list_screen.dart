@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+
 import '../models/movie.dart';
 import '../services/api_service.dart';
 import '../services/favorites_service.dart';

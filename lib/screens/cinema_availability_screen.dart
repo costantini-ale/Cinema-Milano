@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:add_2_calendar/add_2_calendar.dart';
+
 import '../models/movie.dart';
 import '../services/favorites_service.dart';
 import '../services/showtime_dates.dart';
@@ -23,12 +25,22 @@ class CinemaAvailabilityScreen extends StatefulWidget {
   /// Opens a URL; returns false on failure. Defaults to an external launch.
   final Future<bool> Function(String url)? urlLauncher;
 
+  /// Adds an event to the device calendar. Defaults to `add_2_calendar`.
+  final Future<bool> Function(Event event)? calendarAdder;
+
+  /// Opens the device calendar at the given time. Defaults to the Android
+  /// calendar content URI; when neither is available the snackbar has no
+  /// "Open" action.
+  final Future<bool> Function(DateTime when)? calendarOpener;
+
   const CinemaAvailabilityScreen({
     super.key,
     required this.movieAvailability,
     this.heroScope = '',
     this.now,
     this.urlLauncher,
+    this.calendarAdder,
+    this.calendarOpener,
   });
 
   @override
@@ -113,11 +125,42 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
       );
 
       // Add to calendar
-      await Add2Calendar.addEvent2Cal(event);
+      final added = await (widget.calendarAdder ?? Add2Calendar.addEvent2Cal)(
+        event,
+      );
+      if (!added) {
+        _showCalendarFailure(
+          'no calendar app accepted the event. Check that a calendar app is '
+          'installed.',
+        );
+        return;
+      }
 
       if (mounted) {
+        final opener = _calendarOpener();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
+            action: opener == null
+                ? null
+                : SnackBarAction(
+                    label: 'Open',
+                    onPressed: () async {
+                      var ok = false;
+                      try {
+                        ok = await opener(eventDateTime);
+                      } catch (_) {}
+                      if (!ok && mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              "Couldn't open the calendar. Open your calendar "
+                              'app to see the event.',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                  ),
             content: Text(
               'Added to calendar: ${_movieAvailability.movie.title}, '
               '${DateFormat('EEE d MMM, HH:mm').format(eventDateTime)}',
@@ -126,8 +169,22 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
         );
       }
     } catch (e) {
-      _showCalendarFailure('$e');
+      _showCalendarFailure('$e. Check that a calendar app is installed.');
     }
+  }
+
+  /// The calendar opener, or null when this device cannot open the calendar
+  /// (then the success snackbar simply has no "Open" action).
+  Future<bool> Function(DateTime when)? _calendarOpener() {
+    final injected = widget.calendarOpener;
+    if (injected != null) return injected;
+    if (defaultTargetPlatform != TargetPlatform.android) return null;
+    return (when) => launchUrl(
+      Uri.parse(
+        'content://com.android.calendar/time/'
+        '${when.millisecondsSinceEpoch}',
+      ),
+    );
   }
 
   Future<void> _launchUrl(String urlString) async {
@@ -142,9 +199,14 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
             );
     } catch (_) {}
     if (!launched && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text("Couldn't open the link.")));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            "Couldn't open the booking page. Check your connection or that a "
+            'browser is installed.',
+          ),
+        ),
+      );
     }
   }
 

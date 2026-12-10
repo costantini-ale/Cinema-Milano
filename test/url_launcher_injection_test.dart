@@ -1,3 +1,5 @@
+import 'package:add_2_calendar/add_2_calendar.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -44,10 +46,26 @@ void main() {
     });
     await tester.tap(find.text('21:00'));
     await tester.pumpAndSettle();
+    expect(launched, ['https://book.example/1']);
+    expect(find.textContaining("Couldn't open"), findsNothing);
+  });
+
+  testWidgets('long-press opens the sheet with Book and Add to calendar', (
+    tester,
+  ) async {
+    final launched = <String>[];
+    await _pump(tester, (url) async {
+      launched.add(url);
+      return true;
+    });
+    await tester.longPress(find.text('21:00'));
+    await tester.pumpAndSettle();
+    expect(launched, isEmpty);
+    expect(find.text('Book'), findsOneWidget);
+    expect(find.text('Add to calendar'), findsOneWidget);
     await tester.tap(find.text('Book'));
     await tester.pumpAndSettle();
     expect(launched, ['https://book.example/1']);
-    expect(find.text("Couldn't open the link."), findsNothing);
   });
 
   testWidgets('day and view mode persist after an external launch returns', (
@@ -86,8 +104,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('18:15'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Book'));
-    await tester.pumpAndSettle();
     // Still on the selected day, by-date view.
     expect(find.text('Mexico'), findsOneWidget);
     expect(find.text('Anteo'), findsNothing);
@@ -105,8 +121,88 @@ void main() {
     await _pump(tester, (url) async => false);
     await tester.tap(find.text('21:00'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Book'));
-    await tester.pumpAndSettle();
-    expect(find.text("Couldn't open the link."), findsOneWidget);
+    expect(
+      find.textContaining("Couldn't open the booking page"),
+      findsOneWidget,
+    );
+  });
+
+  group('calendar', () {
+    Future<void> pumpCal(
+      WidgetTester tester, {
+      required Future<bool> Function(Event) adder,
+      Future<bool> Function(DateTime)? opener,
+    }) {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      return tester.pumpWidget(
+        MaterialApp(
+          home: CinemaAvailabilityScreen(
+            now: DateTime(2026, 3, 10, 15, 0),
+            urlLauncher: (_) async => true,
+            calendarAdder: adder,
+            calendarOpener: opener,
+            movieAvailability: MovieAvailability(
+              movie: Movie(title: 'Dune'),
+              cinemas: [
+                CinemaAvailability(
+                  cinemaName: 'Anteo',
+                  date: '10/03/2026',
+                  showtimes: [ShowTime(time: '21:00')],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    Future<void> addViaSheet(WidgetTester tester) async {
+      await tester.tap(find.text('21:00'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add to calendar'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('success snackbar has an Open action that opens the event', (
+      tester,
+    ) async {
+      final opened = <DateTime>[];
+      await pumpCal(
+        tester,
+        adder: (_) async => true,
+        opener: (when) async {
+          opened.add(when);
+          return true;
+        },
+      );
+      await addViaSheet(tester);
+      expect(find.textContaining('Added to calendar'), findsOneWidget);
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(opened, [DateTime(2026, 3, 10, 21, 0)]);
+    });
+
+    testWidgets('no Open action when the calendar cannot be opened', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      // Without an injected opener, only Android can open the calendar.
+      await pumpCal(tester, adder: (_) async => true);
+      await addViaSheet(tester);
+      expect(find.textContaining('Added to calendar'), findsOneWidget);
+      expect(find.text('Open'), findsNothing);
+    });
+
+    testWidgets('calendar failures say what went wrong', (tester) async {
+      await pumpCal(tester, adder: (_) async => false);
+      await addViaSheet(tester);
+      expect(
+        find.textContaining('no calendar app accepted the event'),
+        findsOneWidget,
+      );
+    });
   });
 }

@@ -7,7 +7,9 @@ import 'package:app/services/showtime_dates.dart';
 import 'package:app/widgets/cinema_group_card.dart';
 
 void main() {
-  testWidgets('tapping the badge explains it; long-press still does', (t) async {
+  testWidgets('tapping the badge explains it; long-press still does', (
+    t,
+  ) async {
     var toggles = 0;
     await t.pumpWidget(
       MaterialApp(
