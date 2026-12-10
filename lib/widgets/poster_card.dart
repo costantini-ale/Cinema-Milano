@@ -1,4 +1,6 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../models/movie.dart';
 import '../theme/app_theme.dart';
@@ -17,6 +19,8 @@ class PosterCard extends StatelessWidget {
     required this.movie,
     required this.onTap,
     this.subtitle,
+    this.detail,
+    this.semanticLabel,
     this.topLeft,
     this.topRight,
     this.heroScope = '',
@@ -24,7 +28,16 @@ class PosterCard extends StatelessWidget {
 
   final Movie movie;
   final VoidCallback onTap;
+
+  /// Secondary line under the title, e.g. the cinemas.
   final String? subtitle;
+
+  /// Third line, e.g. the next showtimes. Stronger than [subtitle] because
+  /// times are what the viewer is after.
+  final String? detail;
+
+  /// Merged screen-reader label for the whole tile; defaults to the title.
+  final String? semanticLabel;
 
   /// Overlay in the top-left corner (e.g. a [FavoriteHeart]).
   final Widget? topLeft;
@@ -35,13 +48,42 @@ class PosterCard extends StatelessWidget {
   /// Makes the poster's Hero tag unique per tile; see [posterHeroTag].
   final String heroScope;
 
-  /// Grid delegate shared by every poster grid.
-  static const gridDelegate = SliverGridDelegateWithFixedCrossAxisCount(
-    crossAxisCount: 2,
-    childAspectRatio: 0.7,
-    crossAxisSpacing: 8.0,
-    mainAxisSpacing: 8.0,
-  );
+  /// Keys for the tile's parts, so tests can find them.
+  static const posterAreaKey = ValueKey('poster-area');
+  static const placeholderKey = ValueKey('poster-placeholder');
+  static const cachedPosterKey = ValueKey('poster-cached');
+  static const subtitleKey = ValueKey('poster-subtitle');
+  static const detailKey = ValueKey('poster-detail');
+
+  /// Poster artwork is 2:3 (width:height).
+  static const posterAspectRatio = 2 / 3;
+
+  /// Grid delegate shared by every poster grid: tiles up to ~180dp wide, so
+  /// tablets get more columns, with room under the poster for the title and
+  /// [subtitleLines] of secondary text at the current text scale.
+  static SliverGridDelegate gridDelegateOf(
+    BuildContext context, {
+    int subtitleLines = 2,
+  }) {
+    final theme = Theme.of(context).textTheme;
+    final scaler = MediaQuery.textScalerOf(context);
+    double line(TextStyle? style, double fallback) {
+      final size = style?.fontSize ?? fallback;
+      return scaler.scale(size) * (style?.height ?? 1.4);
+    }
+
+    final textBlock =
+        _textPadding * 2 +
+        line(theme.titleSmall, 14) * _titleLines +
+        (subtitleLines > 0
+            ? _textGap + line(theme.bodySmall, 12) * subtitleLines
+            : 0);
+    return PosterGridDelegate(textBlockHeight: textBlock.ceilToDouble());
+  }
+
+  static const _textPadding = 8.0;
+  static const _textGap = 4.0;
+  static const _titleLines = 2;
 
   @override
   Widget build(BuildContext context) {
@@ -51,16 +93,31 @@ class PosterCard extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: InkWell(
         onTap: onTap,
+        excludeFromSemantics: true,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
+            AspectRatio(
+              key: posterAreaKey,
+              aspectRatio: posterAspectRatio,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Hero(
-                    tag: posterHeroTag(movie, heroScope),
-                    child: _poster(context),
+                  ExcludeSemantics(
+                    child: Hero(
+                      tag: posterHeroTag(movie, heroScope),
+                      child: _poster(context),
+                    ),
+                  ),
+                  // One merged node for the tile; the overlays (favorite
+                  // heart) stay separate controls.
+                  Positioned.fill(
+                    child: Semantics(
+                      container: true,
+                      button: true,
+                      label: semanticLabel ?? movie.title,
+                      onTap: onTap,
+                    ),
                   ),
                   if (topRight != null)
                     Positioned(top: 8, right: 8, child: topRight!),
@@ -70,30 +127,8 @@ class PosterCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    movie.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    ),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle!,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                    ),
-                  ],
-                ],
-              ),
+              padding: const EdgeInsets.all(_textPadding),
+              child: ExcludeSemantics(child: _textBlock(context)),
             ),
           ],
         ),
@@ -101,18 +136,110 @@ class PosterCard extends StatelessWidget {
     );
   }
 
-  Widget _poster(BuildContext context) {
-    final placeholder = Container(
-      color: context.cinemaColors.posterPlaceholder,
-      child: const Icon(Icons.movie, size: 50),
-    );
-    if (movie.posterUrl == null) return placeholder;
-    return Image.network(
-      movie.posterUrl!,
-      fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) => placeholder,
+  /// Title plus optional secondary line. Kept separate so richer subtitles
+  /// (e.g. filter-aware cinemas and times) only change what is passed in.
+  Widget _textBlock(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          movie.title,
+          maxLines: _titleLines,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        if (subtitle != null) ...[
+          const SizedBox(height: _textGap),
+          Text(
+            subtitle!,
+            key: subtitleKey,
+            maxLines: detail == null ? 2 : 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        if (detail != null) ...[
+          if (subtitle == null) const SizedBox(height: _textGap),
+          Text(
+            detail!,
+            key: detailKey,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurface,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ],
     );
   }
+
+  Widget _poster(BuildContext context) {
+    final placeholder = Container(
+      key: placeholderKey,
+      color: context.cinemaColors.posterPlaceholder,
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.movie,
+        size: 50,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    );
+    if (movie.posterUrl == null) return placeholder;
+    return CachedNetworkImage(
+      key: cachedPosterKey,
+      imageUrl: movie.posterUrl!,
+      fit: BoxFit.cover,
+      fadeInDuration: const Duration(milliseconds: 150),
+      placeholder: (context, url) => placeholder,
+      errorWidget: (context, url, error) => placeholder,
+    );
+  }
+}
+
+/// Max-cross-axis-extent grid (~180dp tiles) whose rows are one 2:3 poster
+/// plus [textBlockHeight].
+class PosterGridDelegate extends SliverGridDelegate {
+  const PosterGridDelegate({
+    required this.textBlockHeight,
+    this.maxCrossAxisExtent = 180,
+    this.spacing = 8,
+  });
+
+  final double textBlockHeight;
+  final double maxCrossAxisExtent;
+  final double spacing;
+
+  @override
+  SliverGridLayout getLayout(SliverConstraints constraints) {
+    final extent = constraints.crossAxisExtent;
+    final count = (extent / (maxCrossAxisExtent + spacing)).ceil().clamp(
+      1,
+      1000,
+    );
+    final width = (extent - spacing * (count - 1)) / count;
+    final height = width / PosterCard.posterAspectRatio + textBlockHeight;
+    return SliverGridRegularTileLayout(
+      crossAxisCount: count,
+      mainAxisStride: height + spacing,
+      crossAxisStride: width + spacing,
+      childMainAxisExtent: height,
+      childCrossAxisExtent: width,
+      reverseCrossAxis: axisDirectionIsReversed(constraints.crossAxisDirection),
+    );
+  }
+
+  @override
+  bool shouldRelayout(PosterGridDelegate old) =>
+      old.textBlockHeight != textBlockHeight ||
+      old.maxCrossAxisExtent != maxCrossAxisExtent ||
+      old.spacing != spacing;
 }
 
 /// Small rounded label (special event, screening version).
@@ -180,6 +307,7 @@ class FavoriteHeart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
+      container: true,
       label: isFavorite ? 'Remove from favorites' : 'Add to favorites',
       button: true,
       excludeSemantics: true,

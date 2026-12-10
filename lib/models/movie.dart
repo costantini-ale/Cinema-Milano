@@ -134,6 +134,11 @@ class MovieAvailability {
 /// runs a promotion on screenings from 21:30.
 const lateShowStartMinutes = 21 * 60 + 30;
 
+/// [lateShowStartMinutes] as shown to the user, e.g. `"21:30"`.
+final lateShowStartLabel =
+    '${lateShowStartMinutes ~/ 60}:'
+    '${(lateShowStartMinutes % 60).toString().padLeft(2, '0')}';
+
 /// Whether a showtime like `"21:45"` starts at or after 21:30.
 /// Unparseable times are never late shows.
 bool isLateShow(String time) {
