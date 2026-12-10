@@ -16,7 +16,6 @@ Future<void> pumpHeader(
         body: SingleChildScrollView(
           child: MovieDetailsHeader(
             movie: movie,
-            onLaunchUrl: (_) {},
             heroScope: heroScope,
           ),
         ),

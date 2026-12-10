@@ -8,7 +8,6 @@ import 'poster_card.dart';
 /// then a clamped plot. The title lives in the app bar.
 class MovieDetailsHeader extends StatefulWidget {
   final Movie movie;
-  final void Function(String url) onLaunchUrl;
 
   /// Hero scope of the tapped grid tile; see [posterHeroTag].
   final String heroScope;
@@ -19,7 +18,6 @@ class MovieDetailsHeader extends StatefulWidget {
   const MovieDetailsHeader({
     super.key,
     required this.movie,
-    required this.onLaunchUrl,
     this.heroScope = '',
   });
 

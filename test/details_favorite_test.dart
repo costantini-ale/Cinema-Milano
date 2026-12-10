@@ -75,7 +75,8 @@ void main() {
     await tester.tap(add());
     await tester.pumpAndSettle();
     expect(find.textContaining("We'll notify you"), findsOneWidget);
-    await tester.tap(find.text('Turn off'));
+    expect(find.text('Turn off'), findsNothing);
+    await tester.tap(remove());
     await tester.pumpAndSettle();
     expect(find.text('Alert me'), findsOneWidget);
     expect(add(), findsOneWidget);
