@@ -266,15 +266,28 @@ class _MovieListScreenState extends State<MovieListScreen>
     return cinemas.toList()..sort();
   }
 
+  /// Applies the active filters. [stages] limits which ones run (all by
+  /// default); the date and late-show stages only exist on Now Showing, which
+  /// is what [applyDateFilter] says.
   List<MovieAvailability> _filterMovies(
     List<MovieAvailability> movies, {
     bool applyDateFilter = false,
+    Set<_Stage> stages = const {..._Stage.values},
   }) {
     try {
       var filtered = movies;
 
+      // Filter by cinema
+      if (stages.contains(_Stage.cinema) && _selectedCinemas.isNotEmpty) {
+        filtered = filtered.where((movie) {
+          return movie.cinemas.any(
+            (c) => _selectedCinemas.contains(c.cinemaName),
+          );
+        }).toList();
+      }
+
       // Filter by selected date (Now Showing only)
-      if (applyDateFilter && !_allDates) {
+      if (stages.contains(_Stage.date) && applyDateFilter && !_allDates) {
         filtered = filtered
             .where((movie) => movie.cinemas.any(_onSelectedDay))
             .toList();
@@ -282,7 +295,7 @@ class _MovieListScreenState extends State<MovieListScreen>
 
       // Late shows (Now Showing only): the late show must also be on the
       // selected date and at one of the selected cinemas.
-      if (applyDateFilter && _lateShowsOnly) {
+      if (stages.contains(_Stage.late) && applyDateFilter && _lateShowsOnly) {
         filtered = filtered
             .where(
               (movie) => movie.cinemas.any(
@@ -296,17 +309,8 @@ class _MovieListScreenState extends State<MovieListScreen>
             .toList();
       }
 
-      // Filter by cinema
-      if (_selectedCinemas.isNotEmpty) {
-        filtered = filtered.where((movie) {
-          return movie.cinemas.any(
-            (c) => _selectedCinemas.contains(c.cinemaName),
-          );
-        }).toList();
-      }
-
       // Filter by search query
-      if (_searchQuery.isNotEmpty) {
+      if (stages.contains(_Stage.search) && _searchQuery.isNotEmpty) {
         final query = _searchQuery.toLowerCase().trim();
         final normalizedQuery = query.replaceAll(' ', '');
 
@@ -328,6 +332,105 @@ class _MovieListScreenState extends State<MovieListScreen>
       debugPrint('Error filtering movies: $e');
       return []; // Return empty list on error to avoid crash
     }
+  }
+
+  /// The first filter that takes the films to none, found by switching the
+  /// filters on one at a time. Null when there is nothing to blame (no data).
+  _Stage? _emptyCause(List<MovieAvailability> all, {required bool nowShowing}) {
+    if (all.isEmpty) return null;
+    final enabled = <_Stage>{};
+    for (final stage in _Stage.values) {
+      enabled.add(stage);
+      if (_filterMovies(
+        all,
+        applyDateFilter: nowShowing,
+        stages: enabled,
+      ).isEmpty) {
+        return stage;
+      }
+    }
+    return null;
+  }
+
+  /// "today", "tomorrow", or "on Thu 12 Mar".
+  String get _selectedDayPhrase {
+    final label = dayLabel(_selectedDay, _now);
+    final isRelative =
+        _selectedDay == _today ||
+        _selectedDay == DateTime(_today.year, _today.month, _today.day + 1);
+    return isRelative ? label.toLowerCase() : 'on $label';
+  }
+
+  /// The empty-state copy for a tab, naming what produced no films.
+  ({String message, IconData icon, bool clearsSearch, bool clearsFilters})
+  _emptyState(int tab) {
+    final nowShowing = tab == 0;
+    final all =
+        (nowShowing ? _nowShowingLoad.data : _comingSoonLoad.data) ?? const [];
+    final cause = _emptyCause(all, nowShowing: nowShowing);
+    final names = _selectedCinemas.toList()..sort();
+    final atCinemas = _selectedCinemas.isEmpty ? '' : ' at ${names.join(', ')}';
+    final query = _searchQuery.trim();
+
+    switch (cause) {
+      case _Stage.search:
+        return (
+          message: nowShowing
+              ? 'No films match “$query”'
+              : 'No upcoming films match “$query”',
+          icon: Icons.search_off,
+          clearsSearch: true,
+          clearsFilters: false,
+        );
+      case _Stage.late:
+        return (
+          message:
+              'Nothing after 21:30'
+              '${_allDates ? '' : ' $_selectedDayPhrase'}$atCinemas',
+          icon: Icons.nightlight_outlined,
+          clearsSearch: false,
+          clearsFilters: true,
+        );
+      case _Stage.date:
+        return (
+          message: 'Nothing showing $_selectedDayPhrase$atCinemas',
+          icon: Icons.event_busy_outlined,
+          clearsSearch: false,
+          clearsFilters: true,
+        );
+      case _Stage.cinema:
+        return (
+          message: nowShowing
+              ? 'Nothing showing$atCinemas'
+              : 'No upcoming films$atCinemas',
+          icon: Icons.theaters_outlined,
+          clearsSearch: false,
+          clearsFilters: true,
+        );
+      case null:
+        return (
+          message: nowShowing
+              ? 'No films showing right now'
+              : 'No upcoming films listed yet',
+          icon: Icons.movie_filter_outlined,
+          clearsSearch: false,
+          clearsFilters: false,
+        );
+    }
+  }
+
+  /// Undoes the filters that can empty the tab: all dates, late show off,
+  /// no cinema selection. Coming Soon only has the cinema filter, so it
+  /// leaves the Now Showing date choices alone.
+  void _clearFilters({required bool nowShowing}) {
+    setState(() {
+      _selectedCinemas.clear();
+      if (nowShowing) {
+        _allDates = true;
+        _lateShowsOnly = false;
+      }
+    });
+    _savePreferences();
   }
 
   /// Every cinema known from either tab, plus any saved selection that no
@@ -678,12 +781,24 @@ class _MovieListScreenState extends State<MovieListScreen>
 
   Widget _buildMovieGrid(List<MovieAvailability> movies, String key) {
     if (movies.isEmpty) {
+      final tab = key == 'nowShowing' ? 0 : 1;
+      final state = _emptyState(tab);
       return ListView(
         key: PageStorageKey(key),
         physics: const AlwaysScrollableScrollPhysics(),
-        children: const [
-          SizedBox(height: 120),
-          Center(child: Text('No movies in this category.')),
+        children: [
+          _EmptyState(
+            message: state.message,
+            icon: state.icon,
+            actionLabel: state.clearsSearch
+                ? 'Clear Search'
+                : state.clearsFilters
+                ? 'Clear filters'
+                : null,
+            onAction: state.clearsSearch
+                ? _closeSearch
+                : () => _clearFilters(nowShowing: tab == 0),
+          ),
         ],
       );
     }
@@ -731,6 +846,51 @@ class _MovieListScreenState extends State<MovieListScreen>
             },
           );
         },
+      ),
+    );
+  }
+}
+
+/// What narrowed the films down, in the order the filters are switched on.
+enum _Stage { cinema, date, late, search }
+
+/// An empty tab: what produced no films and, when something the user set is
+/// to blame, one tap to undo it.
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({
+    required this.message,
+    required this.icon,
+    required this.onAction,
+    this.actionLabel,
+  });
+
+  final String message;
+  final IconData icon;
+  final String? actionLabel;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 64, 24, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 40, color: theme.colorScheme.onSurfaceVariant),
+          const SizedBox(height: 16),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          if (actionLabel != null) ...[
+            const SizedBox(height: 16),
+            FilledButton.tonal(onPressed: onAction, child: Text(actionLabel!)),
+          ],
+        ],
       ),
     );
   }
