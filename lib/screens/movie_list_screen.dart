@@ -687,7 +687,7 @@ class _PosterSkeleton extends StatelessWidget {
         child: GridView.builder(
           padding: const EdgeInsets.all(8.0),
           physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: PosterCard.gridDelegate,
+          gridDelegate: PosterCard.gridDelegateOf(context),
           itemCount: 6,
           itemBuilder: (context, _) => ClipRRect(
             borderRadius: BorderRadius.circular(8),
