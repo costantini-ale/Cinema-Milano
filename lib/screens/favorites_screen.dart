@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/movie.dart';
 import '../services/favorites_service.dart';
 import '../theme/app_theme.dart';

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+
 import '../models/movie.dart';
 import '../theme/app_theme.dart';
 import 'poster_card.dart';

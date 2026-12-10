@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
-/// A single showtime. Tap opens a sheet with Book (only when [onBook] is set)
-/// and Add to calendar. A chip without [onBook] looks disabled.
+/// A single showtime. With [onBook] set, tap books directly and long-press
+/// opens a sheet with Book and Add to calendar. A chip without [onBook] looks
+/// flat and disabled; tap and long-press both open the sheet, which says
+/// "No booking link" and omits Book.
 class ShowtimeChip extends StatelessWidget {
   final String time;
   final VoidCallback? onBook;
@@ -29,7 +31,17 @@ class ShowtimeChip extends StatelessWidget {
                 style: Theme.of(sheetContext).textTheme.titleMedium,
               ),
             ),
-            if (onBook != null)
+            if (onBook == null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  'No booking link',
+                  style: Theme.of(sheetContext).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              )
+            else
               ListTile(
                 minTileHeight: 48,
                 iconColor: Theme.of(sheetContext).colorScheme.primary,
@@ -62,25 +74,37 @@ class ShowtimeChip extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return ConstrainedBox(
       constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-      child: InkWell(
-        onTap: () => _openSheet(context),
-        borderRadius: BorderRadius.circular(16),
-        child: Center(
-          child: Chip(
-            key: disabled ? const ValueKey('showtime-chip-disabled') : null,
-            label: Text(time),
-            labelStyle: TextStyle(
-              color: disabled
-                  ? scheme.onSurface.withValues(alpha: 0.38)
-                  : scheme.onSurface,
+      child: Semantics(
+        container: true,
+        button: true,
+        excludeSemantics: true,
+        label: disabled ? '$time, no booking link' : '$time, bookable',
+        hint: disabled
+            ? 'Opens options'
+            : 'Double tap to book. Long press for more options',
+        onTap: disabled ? () => _openSheet(context) : onBook,
+        onLongPress: () => _openSheet(context),
+        child: InkWell(
+          onTap: disabled ? () => _openSheet(context) : onBook,
+          onLongPress: () => _openSheet(context),
+          borderRadius: BorderRadius.circular(16),
+          child: Center(
+            child: Chip(
+              key: disabled ? const ValueKey('showtime-chip-disabled') : null,
+              label: Text(time),
+              labelStyle: TextStyle(
+                color: disabled
+                    ? scheme.onSurface.withValues(alpha: 0.38)
+                    : scheme.onSurface,
+              ),
+              side: disabled
+                  ? BorderSide(color: scheme.onSurface.withValues(alpha: 0.12))
+                  : null,
+              // A disabled time must not glow in Neon: light means "bookable".
+              elevation: disabled ? 0 : null,
+              shadowColor: disabled ? Colors.transparent : null,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            side: disabled
-                ? BorderSide(color: scheme.onSurface.withValues(alpha: 0.12))
-                : null,
-            // A disabled time must not glow in Neon: light means "bookable".
-            elevation: disabled ? 0 : null,
-            shadowColor: disabled ? Colors.transparent : null,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
         ),
       ),
