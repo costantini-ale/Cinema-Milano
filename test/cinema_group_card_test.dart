@@ -110,17 +110,20 @@ void main() {
   });
 
   group('screen initial expansion', () {
-    Future<void> pump(WidgetTester t, List<CinemaAvailability> c) =>
-        t.pumpWidget(
-          MaterialApp(
-            home: CinemaAvailabilityScreen(
-              movieAvailability: MovieAvailability(
-                movie: Movie(title: 'Dune', cast: 'A'),
-                cinemas: c,
-              ),
+    Future<void> pump(WidgetTester t, List<CinemaAvailability> c) async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: CinemaAvailabilityScreen(
+            movieAvailability: MovieAvailability(
+              movie: Movie(title: 'Dune', cast: 'A'),
+              cinemas: c,
             ),
           ),
-        );
+        ),
+      );
+      await t.tap(find.text('By cinema'));
+      await t.pumpAndSettle();
+    }
 
     testWidgets('single cinema starts expanded', (tester) async {
       await pump(tester, [

@@ -3,6 +3,88 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:app/models/movie.dart';
 import 'package:app/screens/cinema_availability_screen.dart';
+import 'package:app/services/showtime_dates.dart';
+import 'package:app/widgets/cinema_group_card.dart';
+
+CinemaAvailability _a(
+  String cinema,
+  String date,
+  List<String> times, {
+  String? version,
+}) => CinemaAvailability(
+  cinemaName: cinema,
+  date: date,
+  version: version,
+  showtimes: times.map((t) => ShowTime(time: t)).toList(),
+);
+
+Future<void> _pumpShowtimes(
+  WidgetTester tester,
+  List<CinemaAvailability> cinemas,
+) {
+  tester.view.physicalSize = const Size(800, 2400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  return tester.pumpWidget(
+    MaterialApp(
+      home: CinemaAvailabilityScreen(
+        now: DateTime(2026, 3, 10, 15, 0),
+        movieAvailability: MovieAvailability(
+          movie: Movie(title: 'Dune'),
+          cinemas: cinemas,
+        ),
+      ),
+    ),
+  );
+}
+
+void dateViewTests() {
+  final data = [
+    _a('Anteo', '10/03/2026', ['21:00']),
+    _a('Mexico', '10/03/2026', ['20:00'], version: 'VO'),
+    _a('Anteo', '14/03/2026', ['18:15']),
+  ];
+
+  testWidgets('lists every cinema for today by default', (tester) async {
+    await _pumpShowtimes(tester, data);
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('Sat 14 Mar'), findsOneWidget);
+    expect(find.text('Anteo'), findsOneWidget);
+    expect(find.text('Mexico'), findsOneWidget);
+    expect(find.text('21:00'), findsOneWidget);
+    expect(find.text('18:15'), findsNothing);
+  });
+
+  testWidgets('choosing a date lists that day\'s screenings', (tester) async {
+    await _pumpShowtimes(tester, data);
+    await tester.tap(find.text('Sat 14 Mar'));
+    await tester.pumpAndSettle();
+    expect(find.text('18:15'), findsOneWidget);
+    expect(find.text('Mexico'), findsNothing);
+  });
+
+  testWidgets('only dates with screenings are offered', (tester) async {
+    await _pumpShowtimes(tester, data);
+    expect(find.text('Tomorrow'), findsNothing);
+  });
+
+  testWidgets('cinema view stays available', (tester) async {
+    await _pumpShowtimes(tester, data);
+    await tester.tap(find.text('By cinema'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CinemaGroupCard), findsNWidgets(2));
+  });
+
+  testWidgets('version badge explains itself', (tester) async {
+    await _pumpShowtimes(tester, data);
+    expect(find.byTooltip(versionExplanation('VO')), findsOneWidget);
+  });
+
+  testWidgets('no screenings shows an empty state', (tester) async {
+    await _pumpShowtimes(tester, []);
+    expect(find.textContaining('No upcoming showtimes'), findsOneWidget);
+  });
+}
 
 Future<void> pumpDetails(WidgetTester tester, Movie movie) {
   return tester.pumpWidget(
@@ -15,6 +97,7 @@ Future<void> pumpDetails(WidgetTester tester, Movie movie) {
 }
 
 void main() {
+  dateViewTests();
   testWidgets('shows View on Letterboxd when the movie has a TMDB id', (
     tester,
   ) async {
