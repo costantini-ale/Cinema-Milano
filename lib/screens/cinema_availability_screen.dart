@@ -85,18 +85,33 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
     if (mounted) setState(() => _isFavorite = nowFavorite);
   }
 
-  void _showCalendarFailure(String message) {
+  void _showFailure(String message) {
     if (!mounted) return;
     final scheme = Theme.of(context).colorScheme;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          'Failed to add to calendar: $message',
-          style: TextStyle(color: scheme.onError),
-        ),
+        content: Text(message, style: TextStyle(color: scheme.onError)),
         backgroundColor: scheme.error,
       ),
     );
+  }
+
+  void _showCalendarFailure(String message) =>
+      _showFailure('Failed to add to calendar: $message');
+
+  Future<void> _openCalendar(
+    Future<bool> Function(DateTime when) opener,
+    DateTime when,
+  ) async {
+    var ok = false;
+    try {
+      ok = await opener(when);
+    } catch (_) {}
+    if (!ok) {
+      _showFailure(
+        "Couldn't open the calendar. Open your calendar app to see the event.",
+      );
+    }
   }
 
   Future<void> _addToCalendar(
@@ -144,22 +159,7 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
                 ? null
                 : SnackBarAction(
                     label: 'Open',
-                    onPressed: () async {
-                      var ok = false;
-                      try {
-                        ok = await opener(eventDateTime);
-                      } catch (_) {}
-                      if (!ok && mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              "Couldn't open the calendar. Open your calendar "
-                              'app to see the event.',
-                            ),
-                          ),
-                        );
-                      }
-                    },
+                    onPressed: () => _openCalendar(opener, eventDateTime),
                   ),
             content: Text(
               'Added to calendar: ${_movieAvailability.movie.title}, '
@@ -168,8 +168,11 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
           ),
         );
       }
-    } catch (e) {
-      _showCalendarFailure('$e. Check that a calendar app is installed.');
+    } catch (_) {
+      _showCalendarFailure(
+        'the calendar app reported an error. Check that a calendar app is '
+        'installed and try again.',
+      );
     }
   }
 
@@ -269,9 +272,8 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
         children: [
           Text(
             'Showtimes',
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.w700),
           ),
           SegmentedButton<bool>(
             showSelectedIcon: false,

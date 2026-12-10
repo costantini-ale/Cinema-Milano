@@ -20,51 +20,51 @@ class ShowtimeChip extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                time,
-                style: Theme.of(sheetContext).textTheme.titleMedium,
-              ),
-            ),
-            if (onBook == null)
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text(
-                  'No booking link',
-                  style: Theme.of(sheetContext).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(time, style: theme.textTheme.titleMedium),
+              ),
+              if (onBook == null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    'No booking link',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
+                )
+              else
+                ListTile(
+                  minTileHeight: 48,
+                  iconColor: theme.colorScheme.primary,
+                  textColor: theme.colorScheme.primary,
+                  leading: const Icon(Icons.open_in_new),
+                  title: const Text('Book'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    onBook!();
+                  },
                 ),
-              )
-            else
               ListTile(
                 minTileHeight: 48,
-                iconColor: Theme.of(sheetContext).colorScheme.primary,
-                textColor: Theme.of(sheetContext).colorScheme.primary,
-                leading: const Icon(Icons.open_in_new),
-                title: const Text('Book'),
+                leading: const Icon(Icons.event),
+                title: const Text('Add to calendar'),
                 onTap: () {
                   Navigator.pop(sheetContext);
-                  onBook!();
+                  onAddToCalendar();
                 },
               ),
-            ListTile(
-              minTileHeight: 48,
-              leading: const Icon(Icons.event),
-              title: const Text('Add to calendar'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                onAddToCalendar();
-              },
-            ),
-          ],
-        ),
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -72,6 +72,8 @@ class ShowtimeChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final disabled = onBook == null;
     final scheme = Theme.of(context).colorScheme;
+    final VoidCallback? onTap = disabled ? () => _openSheet(context) : onBook;
+    void onLongPress() => _openSheet(context);
     return ConstrainedBox(
       constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
       child: Semantics(
@@ -82,11 +84,11 @@ class ShowtimeChip extends StatelessWidget {
         hint: disabled
             ? 'Opens options'
             : 'Double tap to book. Long press for more options',
-        onTap: disabled ? () => _openSheet(context) : onBook,
-        onLongPress: () => _openSheet(context),
+        onTap: onTap,
+        onLongPress: onLongPress,
         child: InkWell(
-          onTap: disabled ? () => _openSheet(context) : onBook,
-          onLongPress: () => _openSheet(context),
+          onTap: onTap,
+          onLongPress: onLongPress,
           borderRadius: BorderRadius.circular(16),
           child: Center(
             child: Chip(

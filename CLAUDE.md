@@ -75,7 +75,7 @@ Four themes defined in `main.dart`: System Default, Light, Dark, and **Neon** (p
 - `proguard-rules.pro` is picked up automatically by the Flutter Gradle plugin for release builds; don't list it in `build.gradle.kts`.
 - `minSdkVersion 24` (Flutter's minimum since it dropped API 21–23), core library desugaring enabled (needed for `java.time` APIs used by date formatting)
 - Permissions: `INTERNET`, `RECEIVE_BOOT_COMPLETED`, `SCHEDULE_EXACT_ALARM`, `REQUEST_INSTALL_PACKAGES`
-- Calendar integration via `add_2_calendar`; long-press a showtime chip to add it to the device calendar
+- Calendar integration via `add_2_calendar`; tapping a showtime chip books it, long-press opens a sheet with Book / Add to calendar, and a chip with no booking link opens that sheet on tap. The calendar snackbar's "Open" action (Android only) opens the calendar at the event time
 
 ### Releases and in-app updates
 
