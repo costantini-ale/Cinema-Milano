@@ -21,10 +21,7 @@ Future<void> main() async {
     await initializeDateFormatting('en');
     Intl.defaultLocale = 'en';
   }
-  Workmanager().initialize(
-    callbackDispatcher,
-    isInDebugMode: true, // Set to false in production
-  );
+  Workmanager().initialize(callbackDispatcher);
   Workmanager().registerPeriodicTask(
     "check_schedules_task",
     taskName,
