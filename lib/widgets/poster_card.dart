@@ -19,6 +19,8 @@ class PosterCard extends StatelessWidget {
     required this.movie,
     required this.onTap,
     this.subtitle,
+    this.detail,
+    this.semanticLabel,
     this.topLeft,
     this.topRight,
     this.heroScope = '',
@@ -26,7 +28,16 @@ class PosterCard extends StatelessWidget {
 
   final Movie movie;
   final VoidCallback onTap;
+
+  /// Secondary line under the title, e.g. the cinemas.
   final String? subtitle;
+
+  /// Third line, e.g. the next showtimes. Stronger than [subtitle] because
+  /// times are what the viewer is after.
+  final String? detail;
+
+  /// Merged screen-reader label for the whole tile; defaults to the title.
+  final String? semanticLabel;
 
   /// Overlay in the top-left corner (e.g. a [FavoriteHeart]).
   final Widget? topLeft;
@@ -42,6 +53,7 @@ class PosterCard extends StatelessWidget {
   static const placeholderKey = ValueKey('poster-placeholder');
   static const cachedPosterKey = ValueKey('poster-cached');
   static const subtitleKey = ValueKey('poster-subtitle');
+  static const detailKey = ValueKey('poster-detail');
 
   /// Poster artwork is 2:3 (width:height).
   static const posterAspectRatio = 2 / 3;
@@ -81,6 +93,7 @@ class PosterCard extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: InkWell(
         onTap: onTap,
+        excludeFromSemantics: true,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -90,9 +103,21 @@ class PosterCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Hero(
-                    tag: posterHeroTag(movie, heroScope),
-                    child: _poster(context),
+                  ExcludeSemantics(
+                    child: Hero(
+                      tag: posterHeroTag(movie, heroScope),
+                      child: _poster(context),
+                    ),
+                  ),
+                  // One merged node for the tile; the overlays (favorite
+                  // heart) stay separate controls.
+                  Positioned.fill(
+                    child: Semantics(
+                      container: true,
+                      button: true,
+                      label: semanticLabel ?? movie.title,
+                      onTap: onTap,
+                    ),
                   ),
                   if (topRight != null)
                     Positioned(top: 8, right: 8, child: topRight!),
@@ -103,7 +128,7 @@ class PosterCard extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.all(_textPadding),
-              child: _textBlock(context),
+              child: ExcludeSemantics(child: _textBlock(context)),
             ),
           ],
         ),
@@ -131,10 +156,23 @@ class PosterCard extends StatelessWidget {
           Text(
             subtitle!,
             key: subtitleKey,
-            maxLines: 2,
+            maxLines: detail == null ? 2 : 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        if (detail != null) ...[
+          if (subtitle == null) const SizedBox(height: _textGap),
+          Text(
+            detail!,
+            key: detailKey,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurface,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -269,6 +307,7 @@ class FavoriteHeart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
+      container: true,
       label: isFavorite ? 'Remove from favorites' : 'Add to favorites',
       button: true,
       excludeSemantics: true,

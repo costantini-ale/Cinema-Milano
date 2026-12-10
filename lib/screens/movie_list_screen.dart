@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/movie.dart';
 import '../services/api_service.dart';
+import '../services/card_subtitle.dart';
 import '../services/favorites_service.dart';
 import '../services/favorites_store.dart';
 import '../services/filter_preferences_store.dart';
@@ -701,11 +702,21 @@ class _MovieListScreenState extends State<MovieListScreen>
           final movie = movieAvail.movie;
 
           final heroScope = '$key-$index';
+          final card = cardSubtitle(
+            movieAvail,
+            now: _now,
+            selectedCinemas: _selectedCinemas,
+            day: _selectedDay,
+            allDates: _allDates,
+            lateOnly: _lateShowsOnly,
+            timed: key == 'nowShowing',
+          );
           return PosterCard(
             movie: movie,
             heroScope: heroScope,
-            subtitle:
-                'Available at: ${movieAvail.cinemas.map((c) => c.cinemaName).join(', ')}',
+            subtitle: card.cinemas,
+            detail: card.times,
+            semanticLabel: card.semanticsLabel(movie.title),
             topRight: movie.specialEvent != null
                 ? EventBadge(movie.specialEvent!)
                 : null,
