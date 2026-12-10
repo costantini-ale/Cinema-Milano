@@ -37,6 +37,18 @@ Future<void> pumpCard(
 }
 
 void main() {
+  testWidgets('cinema header toggle is at least 48dp tall', (tester) async {
+    await pumpCard(tester, [
+      avail('Anteo', '10/03/2026', ['21:00']),
+    ]);
+    final h = tester.getSize(
+      find
+          .ancestor(of: find.text('Anteo'), matching: find.byType(InkWell))
+          .first,
+    );
+    expect(h.height, greaterThanOrEqualTo(48));
+  });
+
   testWidgets('collapsed card with nothing upcoming shows a hint', (
     tester,
   ) async {

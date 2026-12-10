@@ -108,21 +108,24 @@ class CinemaGroupCard extends StatelessWidget {
               excludeSemantics: true,
               child: InkWell(
                 onTap: onToggle,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        cinemaName,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.bold),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          cinemaName,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
                       ),
-                    ),
-                    if (firstCinema.version != null) ...[
-                      const SizedBox(width: 8),
-                      VersionBadge(version: firstCinema.version!),
+                      if (firstCinema.version != null) ...[
+                        const SizedBox(width: 8),
+                        VersionBadge(version: firstCinema.version!),
+                      ],
+                      Icon(expanded ? Icons.expand_less : Icons.expand_more),
                     ],
-                    Icon(expanded ? Icons.expand_less : Icons.expand_more),
-                  ],
+                  ),
                 ),
               ),
             ),

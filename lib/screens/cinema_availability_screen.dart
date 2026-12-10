@@ -16,6 +16,12 @@ import '../widgets/poster_card.dart';
 class CinemaAvailabilityScreen extends StatefulWidget {
   final MovieAvailability movieAvailability;
 
+  /// What the favorite heart saves, when [movieAvailability] is a filtered
+  /// view (e.g. late shows only): a favorite must keep every showtime, or the
+  /// background check reports the hidden ones as new. Defaults to
+  /// [movieAvailability].
+  final MovieAvailability? favoriteSource;
+
   /// Hero scope of the tapped grid tile; see `posterHeroTag`.
   final String heroScope;
 
@@ -36,6 +42,7 @@ class CinemaAvailabilityScreen extends StatefulWidget {
   const CinemaAvailabilityScreen({
     super.key,
     required this.movieAvailability,
+    this.favoriteSource,
     this.heroScope = '',
     this.now,
     this.urlLauncher,
@@ -80,7 +87,7 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
 
   Future<void> _toggleFavorite() async {
     final nowFavorite = await _favoritesService.toggleFavorite(
-      _movieAvailability,
+      widget.favoriteSource ?? _movieAvailability,
     );
     if (mounted) setState(() => _isFavorite = nowFavorite);
   }
@@ -272,8 +279,9 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
         children: [
           Text(
             'Showtimes',
-            style: Theme.of(context).textTheme.titleLarge
-                ?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
           ),
           SegmentedButton<bool>(
             showSelectedIcon: false,

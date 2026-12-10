@@ -543,9 +543,10 @@ class _MovieListScreenState extends State<MovieListScreen>
                     movieAvailability: key == 'nowShowing' && _lateShowsOnly
                         ? movieAvail.onlyLateShows()
                         : movieAvail,
+                    favoriteSource: movieAvail,
                   ),
                 ),
-              );
+              ).then((_) => _loadFavorites());
             },
           );
         },
