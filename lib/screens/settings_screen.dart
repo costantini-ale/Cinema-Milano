@@ -11,9 +11,7 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Settings'),
-      ),
+      appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         children: [
           ListenableBuilder(
@@ -149,9 +147,7 @@ class _UpdatesSectionState extends State<_UpdatesSection> {
         ListTile(
           leading: const Icon(Icons.system_update),
           title: const Text('Check for updates'),
-          subtitle: Text(
-            _version == null ? '' : 'Current version: v$_version',
-          ),
+          subtitle: Text(_version == null ? '' : 'Current version: v$_version'),
           trailing: _checking
               ? const SizedBox(
                   width: 24,

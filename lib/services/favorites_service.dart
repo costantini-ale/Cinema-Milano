@@ -15,12 +15,15 @@ class FavoritesService {
     return decoded.map((e) => MovieAvailability.fromJson(e)).toList();
   }
 
-  Future<void> toggleFavorite(MovieAvailability movie) async {
+  /// Toggles [movie]; returns whether it is a favorite afterwards.
+  Future<bool> toggleFavorite(MovieAvailability movie) async {
     final prefs = await SharedPreferences.getInstance();
     final favorites = await getFavorites();
-    
-    final index = favorites.indexWhere((m) => m.movie.title == movie.movie.title);
-    
+
+    final index = favorites.indexWhere(
+      (m) => m.movie.title == movie.movie.title,
+    );
+
     if (index >= 0) {
       // Remove
       favorites.removeAt(index);
@@ -28,19 +31,28 @@ class FavoritesService {
       // Add
       favorites.add(movie);
     }
-    
-    await prefs.setString(_favoritesKey, json.encode(favorites.map((e) => e.toJson()).toList()));
+
+    await prefs.setString(
+      _favoritesKey,
+      json.encode(favorites.map((e) => e.toJson()).toList()),
+    );
+    return index < 0;
   }
 
   Future<void> updateFavorite(MovieAvailability movie) async {
     final prefs = await SharedPreferences.getInstance();
     final favorites = await getFavorites();
-    
-    final index = favorites.indexWhere((m) => m.movie.title == movie.movie.title);
-    
+
+    final index = favorites.indexWhere(
+      (m) => m.movie.title == movie.movie.title,
+    );
+
     if (index >= 0) {
       favorites[index] = movie;
-      await prefs.setString(_favoritesKey, json.encode(favorites.map((e) => e.toJson()).toList()));
+      await prefs.setString(
+        _favoritesKey,
+        json.encode(favorites.map((e) => e.toJson()).toList()),
+      );
     }
   }
 

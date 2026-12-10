@@ -75,7 +75,7 @@ Four themes defined in `main.dart`: System Default, Light, Dark, and **Neon** (p
 - `proguard-rules.pro` is picked up automatically by the Flutter Gradle plugin for release builds; don't list it in `build.gradle.kts`.
 - `minSdkVersion 24` (Flutter's minimum since it dropped API 21–23), core library desugaring enabled (needed for `java.time` APIs used by date formatting)
 - Permissions: `INTERNET`, `RECEIVE_BOOT_COMPLETED`, `SCHEDULE_EXACT_ALARM`, `REQUEST_INSTALL_PACKAGES`
-- Calendar integration via `add_2_calendar`; long-press a showtime chip to add it to the device calendar
+- Calendar integration via `add_2_calendar`; tapping a showtime chip books it, long-press opens a sheet with Book / Add to calendar, and a chip with no booking link opens that sheet on tap. The calendar snackbar's "Open" action (Android only) opens the calendar at the event time
 
 ### Releases and in-app updates
 
@@ -97,3 +97,7 @@ Default five-role vocabulary (needs-triage, needs-info, ready-for-agent, ready-f
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Design work
+
+Any UI change (widgets, screens, themes) must go through the `impeccable` skill: invoke it with the Skill tool and complete its context and craft-floor steps before editing UI code. Follow PRODUCT.md and DESIGN.md. If an issue lists Impeccable commands under "Design guidance", invoke each one; do not implement the design from the ticket text alone. Finish UI work with `/impeccable polish`.

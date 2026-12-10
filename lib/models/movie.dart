@@ -49,8 +49,9 @@ class Movie {
   }
 
   /// Letterboxd film page, or null when the TMDB id is unknown.
-  String? get letterboxdUrl =>
-      tmdbId == null || tmdbId! <= 0 ? null : 'https://letterboxd.com/tmdb/$tmdbId/';
+  String? get letterboxdUrl => tmdbId == null || tmdbId! <= 0
+      ? null
+      : 'https://letterboxd.com/tmdb/$tmdbId/';
 }
 
 class ShowTime {
@@ -60,17 +61,11 @@ class ShowTime {
   ShowTime({required this.time, this.bookingUrl});
 
   factory ShowTime.fromJson(Map<String, dynamic> json) {
-    return ShowTime(
-      time: json['time'],
-      bookingUrl: json['booking_url'],
-    );
+    return ShowTime(time: json['time'], bookingUrl: json['booking_url']);
   }
 
   Map<String, dynamic> toJson() {
-    return {
-      'time': time,
-      'booking_url': bookingUrl,
-    };
+    return {'time': time, 'booking_url': bookingUrl};
   }
 }
 

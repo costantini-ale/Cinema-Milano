@@ -48,9 +48,8 @@ String normalizeVersion(String v) =>
 
 /// Compares two dotted versions numerically. Missing parts count as 0.
 int compareVersions(String a, String b) {
-  List<int> parts(String v) => normalizeVersion(
-    v,
-  ).split('.').map((p) => int.tryParse(p) ?? 0).toList();
+  List<int> parts(String v) =>
+      normalizeVersion(v).split('.').map((p) => int.tryParse(p) ?? 0).toList();
   final pa = parts(a), pb = parts(b);
   for (var i = 0; i < pa.length || i < pb.length; i++) {
     final x = i < pa.length ? pa[i] : 0;

@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T14:08:47.258659Z",
+  "title": "Design System: CineMilano",
+  "extensions": {
+    "colorMeta": {
+      "neon-pink": {
+        "role": "primary",
+        "displayName": "Neon Pink",
+        "canonical": "#FF6EC7"
+      },
+      "neon-cyan": {
+        "role": "tertiary",
+        "displayName": "Bright Cyan",
+        "canonical": "#00FFFF"
+      },
+      "neon-yellow": {
+        "role": "secondary",
+        "displayName": "Electric Yellow",
+        "canonical": "#FFFF33"
+      },
+      "neon-void": {
+        "role": "neutral",
+        "displayName": "Neon Void",
+        "canonical": "#050505"
+      }
+    },
+    "typographyMeta": {
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section headings."
+      },
+      "poster-title": {
+        "displayName": "Poster Title",
+        "purpose": "Movie title under poster."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card-default",
+        "value": "elevation 2 (Material)",
+        "purpose": "Poster cards in Light/Dark."
+      },
+      {
+        "name": "neon-card-glow",
+        "value": "0 0 8px rgba(0,255,255,0.4)",
+        "purpose": "Neon cards (elevation 4, cyan shadow at 40%)."
+      }
+    ],
+    "motion": [],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Neon Elevated Button",
+      "kind": "custom",
+      "refersTo": "button-neon",
+      "description": "Outlined pink glowing button in Neon theme.",
+      "html": "<button class=\"ds-btn-neon\">BOOK</button>",
+      "css": ".ds-btn-neon{background:transparent;color:#FF6EC7;border:2px solid #FF6EC7;border-radius:12px;padding:10px 24px;font-weight:700;letter-spacing:1px;box-shadow:0 0 8px #FF6EC7;font-family:Roboto,sans-serif}.ds-btn-neon:hover{background:rgba(255,110,199,.12)}.ds-btn-neon:focus-visible{outline:2px solid #00FFFF}"
+    },
+    {
+      "name": "Neon Outlined Button",
+      "kind": "custom",
+      "refersTo": "button-neon-outlined",
+      "description": "Cyan outlined secondary button in Neon theme.",
+      "html": "<button class=\"ds-btn-cyan\">FILTER</button>",
+      "css": ".ds-btn-cyan{background:transparent;color:#00FFFF;border:2px solid #00FFFF;border-radius:12px;padding:10px 24px;font-family:Roboto,sans-serif}.ds-btn-cyan:hover{background:rgba(0,255,255,.1)}.ds-btn-cyan:focus-visible{outline:2px solid #FF6EC7}"
+    },
+    {
+      "name": "Event Badge",
+      "kind": "chip",
+      "refersTo": "event-badge",
+      "description": "Special-event flag on poster cards.",
+      "html": "<span class=\"ds-badge\">SPECIAL</span>",
+      "css": ".ds-badge{background:#FFA500;color:#fff;font:700 10px Roboto,sans-serif;padding:2px 6px;border-radius:4px}"
+    },
+    {
+      "name": "Cinema Tag",
+      "kind": "chip",
+      "refersTo": "cinema-tag",
+      "description": "Cinema label on showtime cards.",
+      "html": "<span class=\"ds-tag\">Anteo</span>",
+      "css": ".ds-tag{background:#607D8B;color:#fff;font:700 12px Roboto,sans-serif;padding:2px 8px;border-radius:4px}"
+    },
+    {
+      "name": "Showtime Chip",
+      "kind": "chip",
+      "description": "Time chip; tap books, long-press adds to calendar.",
+      "html": "<span class=\"ds-time\">21:30</span>",
+      "css": ".ds-time{display:inline-flex;align-items:center;gap:6px;border:1px solid #79747e;border-radius:8px;padding:6px 10px;font:500 14px Roboto,sans-serif;color:#1d1b20}.ds-time:hover{background:rgba(33,150,243,.1)}"
+    },
+    {
+      "name": "Neon Poster Card",
+      "kind": "card",
+      "refersTo": "poster-card",
+      "description": "Neon card: near-black fill, cyan border and glow.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-poster\"></div><b>Title</b><small>112 min</small></div>",
+      "css": ".ds-card{width:160px;background:#121212;border:1px solid #00FFFF;border-radius:12px;box-shadow:0 0 8px rgba(0,255,255,.4);color:#E0E0E0;padding:8px;font-family:Roboto,sans-serif}.ds-poster{height:180px;background:#E0E0E0;border-radius:8px;margin-bottom:8px}.ds-card b{display:block;font-size:14px}.ds-card small{font-size:12px;color:#9e9e9e}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Late Show Marquee",
+    "overview": "CineMilano is a stock Material 3 app by day and a lit marquee by night. Neon is the one place the app has a voice.",
+    "keyCharacteristics": [
+      "Stock Material 3 in Light/Dark; expressive only in Neon.",
+      "Dense, scannable: 2-column posters, horizontal chip rows, list cards.",
+      "Theme-driven color wherever possible; a few literal status colors.",
+      "Courier monospace only in Neon's app bar title."
+    ],
+    "rules": [
+      {
+        "name": "The Three-Neon Rule",
+        "body": "Pink leads, cyan frames, yellow marks.",
+        "section": "colors"
+      },
+      {
+        "name": "The Theme-Reach Rule",
+        "body": "Prefer colorScheme roles over literals; literals only for status marks.",
+        "section": "colors"
+      },
+      {
+        "name": "The Small-and-Bold Rule",
+        "body": "Hierarchy comes from weight at small sizes; no display size.",
+        "section": "typography"
+      },
+      {
+        "name": "The Glow-Not-Shadow Rule",
+        "body": "In Neon, depth is colored light and outline, never a gray shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do express brand through theme data so every screen inherits it.",
+      "Do keep Neon roles fixed: pink text and action, cyan borders and glow, yellow icons.",
+      "Do keep posters and times the visual heroes; chrome stays thin.",
+      "Do use 8px card radius in Light/Dark and 12px in Neon."
+    ],
+    "donts": [
+      "Don't hard-code new literal colors in widgets.",
+      "Don't use gray shadows in Neon.",
+      "Don't add large display type or bespoke fonts outside Neon's Courier title.",
+      "Don't put Neon-only styling on Light or Dark."
+    ]
+  }
+}
