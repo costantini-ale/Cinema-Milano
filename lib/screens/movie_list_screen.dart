@@ -43,9 +43,21 @@ class MovieListScreen extends StatefulWidget {
   State<MovieListScreen> createState() => _MovieListScreenState();
 }
 
+/// Load state of one tab. [data] survives a refresh, so films stay on screen
+/// while a reload runs or after it fails; [error] only decides the screen
+/// when there is no [data] yet.
+class _TabLoad {
+  const _TabLoad({this.data, this.error, this.loading = false});
+
+  final List<MovieAvailability>? data;
+  final Object? error;
+  final bool loading;
+}
+
 class _MovieListScreenState extends State<MovieListScreen>
     with SingleTickerProviderStateMixin {
-  late Future<List<List<MovieAvailability>>> _moviesFuture;
+  _TabLoad _nowShowingLoad = const _TabLoad(loading: true);
+  _TabLoad _comingSoonLoad = const _TabLoad(loading: true);
   late final MovieSource _movieSource = widget.movieSource ?? ApiService();
   late final FavoritesStore _favoritesService =
       widget.favoritesStore ?? FavoritesService();
@@ -86,14 +98,46 @@ class _MovieListScreenState extends State<MovieListScreen>
     _loadPreferences();
   }
 
-  void _refreshMovies() {
-    setState(() {
-      _moviesFuture = Future.wait([
-        _movieSource.getCurrentMovies(),
-        _movieSource.getComingSoonMovies(),
-      ]);
-    });
+  /// Reloads one tab without touching the other. Existing films stay visible.
+  Future<void> _loadTab(int tab) async {
+    final isNowShowing = tab == 0;
+    final previous = isNowShowing ? _nowShowingLoad : _comingSoonLoad;
+    void store(_TabLoad load) {
+      if (isNowShowing) {
+        _nowShowingLoad = load;
+      } else {
+        _comingSoonLoad = load;
+      }
+    }
+
+    setState(() => store(_TabLoad(data: previous.data, loading: true)));
+
+    try {
+      final data = await (isNowShowing
+          ? _movieSource.getCurrentMovies()
+          : _movieSource.getComingSoonMovies());
+      if (!mounted) return;
+      setState(() => store(_TabLoad(data: data)));
+    } catch (e) {
+      debugPrint('Loading tab $tab failed: $e');
+      if (!mounted) return;
+      setState(() => store(_TabLoad(data: previous.data, error: e)));
+      if (previous.data != null) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                "Couldn't refresh ${isNowShowing ? 'Now Showing' : 'Coming Soon'}. "
+                'Showing the films from your last update.',
+              ),
+            ),
+          );
+      }
+    }
   }
+
+  Future<void> _refreshMovies() => Future.wait([_loadTab(0), _loadTab(1)]);
 
   Future<void> _loadPreferences() async {
     final prefs = await _preferencesStore.load();
@@ -293,25 +337,19 @@ class _MovieListScreenState extends State<MovieListScreen>
       appBar: AppBar(
         title: const Text('Movies'),
         actions: [
-          FutureBuilder<List<List<MovieAvailability>>>(
-            future: _moviesFuture,
-            builder: (context, snapshot) {
-              if (!snapshot.hasData) return const SizedBox();
-
-              final allMovies = snapshot.data!.expand((l) => l).toList();
-              final cinemas = _getUniqueCinemas(allMovies);
-
-              return IconButton(
-                icon: const Icon(Icons.filter_list),
-                onPressed: () => _showCinemaFilterDialog(cinemas),
-              );
-            },
-          ),
+          if (_nowShowingLoad.data != null || _comingSoonLoad.data != null)
+            IconButton(
+              icon: const Icon(Icons.filter_list),
+              onPressed: () => _showCinemaFilterDialog(
+                _getUniqueCinemas([
+                  ...?_nowShowingLoad.data,
+                  ...?_comingSoonLoad.data,
+                ]),
+              ),
+            ),
           IconButton(
             icon: const Icon(Icons.refresh),
-            onPressed: () {
-              _refreshMovies();
-            },
+            onPressed: _refreshMovies,
           ),
           IconButton(
             icon: const Icon(Icons.favorite),
@@ -338,19 +376,10 @@ class _MovieListScreenState extends State<MovieListScreen>
           ),
         ],
       ),
-      body: FutureBuilder<List<List<MovieAvailability>>>(
-        future: _moviesFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          } else if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
-          } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
-            return const Center(child: Text('No movies found.'));
-          }
-
-          final nowShowingAll = snapshot.data![0];
-          final comingSoonAll = snapshot.data![1];
+      body: Builder(
+        builder: (context) {
+          final nowShowingAll = _nowShowingLoad.data ?? const [];
+          final comingSoonAll = _comingSoonLoad.data ?? const [];
 
           final availableDates = _getAvailableDates(nowShowingAll);
           final nowShowing = _filterMovies(
@@ -359,7 +388,11 @@ class _MovieListScreenState extends State<MovieListScreen>
           );
           final comingSoon = _filterMovies(comingSoonAll);
 
-          if (nowShowing.isEmpty && comingSoon.isEmpty) {
+          // Both lists loaded but nothing to show: replace the screen.
+          if (_nowShowingLoad.data != null &&
+              _comingSoonLoad.data != null &&
+              nowShowing.isEmpty &&
+              comingSoon.isEmpty) {
             if (_searchQuery.isNotEmpty) {
               return Center(
                 child: Column(
@@ -540,10 +573,7 @@ class _MovieListScreenState extends State<MovieListScreen>
             },
             body: TabBarView(
               controller: _tabController,
-              children: [
-                _buildMovieGrid(nowShowing, 'nowShowing'),
-                _buildMovieGrid(comingSoon, 'comingSoon'),
-              ],
+              children: [_buildTab(0, nowShowing), _buildTab(1, comingSoon)],
             ),
           );
         },
@@ -551,15 +581,43 @@ class _MovieListScreenState extends State<MovieListScreen>
     );
   }
 
+  /// One tab's body: skeletons on first load, an error with Retry when there
+  /// is nothing to show, otherwise the (pull-to-refresh) grid.
+  Widget _buildTab(int tab, List<MovieAvailability> movies) {
+    final key = tab == 0 ? 'nowShowing' : 'comingSoon';
+    final load = tab == 0 ? _nowShowingLoad : _comingSoonLoad;
+    if (load.data == null) {
+      if (load.error != null && !load.loading) {
+        return _TabError(
+          label: tab == 0 ? 'Now Showing' : 'Coming Soon',
+          onRetry: () => _loadTab(tab),
+        );
+      }
+      return _PosterSkeleton(key: ValueKey('skeleton-$key'));
+    }
+    return RefreshIndicator(
+      onRefresh: () => _loadTab(tab),
+      child: _buildMovieGrid(movies, key),
+    );
+  }
+
   Widget _buildMovieGrid(List<MovieAvailability> movies, String key) {
     if (movies.isEmpty) {
-      return const Center(child: Text('No movies in this category.'));
+      return ListView(
+        key: PageStorageKey(key),
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: const [
+          SizedBox(height: 120),
+          Center(child: Text('No movies in this category.')),
+        ],
+      );
     }
 
     return ScrollConfiguration(
       behavior: NoScrollbarBehavior(),
       child: GridView.builder(
         key: PageStorageKey(key),
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(8.0),
         gridDelegate: PosterCard.gridDelegate,
         itemCount: movies.length,
@@ -623,5 +681,64 @@ class NoScrollbarBehavior extends MaterialScrollBehavior {
     ScrollableDetails details,
   ) {
     return child;
+  }
+}
+
+/// Poster-shaped placeholders shown while a tab loads for the first time.
+class _PosterSkeleton extends StatelessWidget {
+  const _PosterSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.surfaceContainerHighest;
+    return Semantics(
+      label: 'Loading films',
+      child: ExcludeSemantics(
+        child: GridView.builder(
+          padding: const EdgeInsets.all(8.0),
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: PosterCard.gridDelegate,
+          itemCount: 6,
+          itemBuilder: (context, _) => ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: ColoredBox(color: color),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Plain-language failure for one tab, with a way to try again.
+class _TabError extends StatelessWidget {
+  const _TabError({required this.label, required this.onRetry});
+
+  final String label;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.cloud_off, size: 40, color: scheme.onSurfaceVariant),
+            const SizedBox(height: 16),
+            Text(
+              "Couldn't load $label. Check your connection and try again.",
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyLarge?.copyWith(color: scheme.onSurface),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: onRetry, child: const Text('Retry')),
+          ],
+        ),
+      ),
+    );
   }
 }
