@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:add_2_calendar/add_2_calendar.dart';
 import '../models/movie.dart';
-import '../theme/app_theme.dart';
-import '../widgets/poster_card.dart';
+import '../services/showtime_parser.dart';
+import '../widgets/cinema_group_card.dart';
+import '../widgets/movie_details_header.dart';
 
 class CinemaAvailabilityScreen extends StatefulWidget {
   final MovieAvailability movieAvailability;
@@ -27,36 +26,14 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
     _movieAvailability = widget.movieAvailability;
   }
 
-  String _formatDate(String dateStr) {
-    try {
-      final date = DateTime.parse(dateStr);
-      return DateFormat('EEEE, d MMM').format(date); // e.g. "Saturday, 19 Apr"
-    } catch (_) {
-      return dateStr;
-    }
-  }
-
-  DateTime _parseDate(String date) {
-    final lower = date.toLowerCase().trim();
-    if (lower == 'today' || lower == 'oggi') return DateTime.now();
-    if (lower == 'tomorrow' || lower == 'domani') {
-      return DateTime.now().add(const Duration(days: 1));
-    }
-    try {
-      return DateTime.parse(date);
-    } catch (_) {}
-    // Try dd/MM/yyyy
-    final slashParts = date.split('/');
-    if (slashParts.length == 3) {
-      try {
-        return DateTime(
-          int.parse(slashParts[2]),
-          int.parse(slashParts[1]),
-          int.parse(slashParts[0]),
-        );
-      } catch (_) {}
-    }
-    return DateTime.now();
+  void _showCalendarFailure(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Failed to add to calendar: $message'),
+        backgroundColor: Colors.red,
+      ),
+    );
   }
 
   Future<void> _addToCalendar(
@@ -64,70 +41,42 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
     String date,
     String time,
   ) async {
+    final eventDateTime = parseShowtime(date, time, now: DateTime.now());
+    if (eventDateTime == null) {
+      _showCalendarFailure('could not read the showtime date or time');
+      return;
+    }
+
     try {
-      final eventDate = _parseDate(date);
+      // Create calendar event
+      final Event event = Event(
+        title: _movieAvailability.movie.title,
+        description:
+            'Movie at $cinemaName\n${_movieAvailability.movie.plot ?? ''}',
+        location: cinemaName,
+        startDate: eventDateTime,
+        endDate: eventDateTime.add(
+          const Duration(hours: 2),
+        ), // Assume 2 hour duration
+        allDay: false,
+      );
 
-      // Parse the time (format: "HH:MM" or "HH:MM AM/PM")
-      final timeParts = time.split(':');
-      if (timeParts.length >= 2) {
-        int hour = int.parse(timeParts[0]);
-        int minute = int.parse(
-          timeParts[1].split(' ')[0],
-        ); // Remove AM/PM if present
+      // Add to calendar
+      await Add2Calendar.addEvent2Cal(event);
 
-        // Handle AM/PM if present
-        if (time.toUpperCase().contains('PM') && hour != 12) {
-          hour += 12;
-        } else if (time.toUpperCase().contains('AM') && hour == 12) {
-          hour = 0;
-        }
-
-        // Create the event date/time
-        final eventDateTime = DateTime(
-          eventDate.year,
-          eventDate.month,
-          eventDate.day,
-          hour,
-          minute,
-        );
-
-        // Create calendar event
-        final Event event = Event(
-          title: _movieAvailability.movie.title,
-          description:
-              'Movie at $cinemaName\n${_movieAvailability.movie.plot ?? ''}',
-          location: cinemaName,
-          startDate: eventDateTime,
-          endDate: eventDateTime.add(
-            const Duration(hours: 2),
-          ), // Assume 2 hour duration
-          allDay: false,
-        );
-
-        // Add to calendar
-        await Add2Calendar.addEvent2Cal(event);
-
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Added to calendar: ${_movieAvailability.movie.title} at $time',
-              ),
-              backgroundColor: Colors.green,
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      print('Error adding to calendar: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to add to calendar: $e'),
-            backgroundColor: Colors.red,
+            content: Text(
+              'Added to calendar: ${_movieAvailability.movie.title} at $time',
+            ),
+            backgroundColor: Colors.green,
           ),
         );
       }
+    } catch (e) {
+      print('Error adding to calendar: $e');
+      _showCalendarFailure('$e');
     }
   }
 
@@ -162,74 +111,10 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Movie Details Section
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (_movieAvailability.movie.posterUrl != null)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8.0),
-                      child: Image.network(
-                        _movieAvailability.movie.posterUrl!,
-                        width: 120,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) =>
-                            const Icon(Icons.movie, size: 100),
-                      ),
-                    )
-                  else
-                    const SizedBox(
-                      width: 120,
-                      height: 180,
-                      child: Icon(Icons.movie, size: 100),
-                    ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (_movieAvailability.movie.director != null) ...[
-                          const Text(
-                            'Director:',
-                            style: TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          Text(_movieAvailability.movie.director!),
-                          const SizedBox(height: 8),
-                        ],
-                        if (_movieAvailability.movie.cast != null) ...[
-                          const Text(
-                            'Cast:',
-                            style: TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          Text(_movieAvailability.movie.cast!),
-                          const SizedBox(height: 8),
-                        ],
-                        if (_movieAvailability.movie.letterboxdUrl
-                            case final url?)
-                          _LetterboxdButton(onPressed: () => _launchUrl(url)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+            MovieDetailsHeader(
+              movie: _movieAvailability.movie,
+              onLaunchUrl: _launchUrl,
             ),
-            if (_movieAvailability.movie.plot != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Plot:',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    Text(_movieAvailability.movie.plot!),
-                    const SizedBox(height: 16),
-                  ],
-                ),
-              ),
             const Divider(),
             Padding(
               padding: const EdgeInsets.all(16.0),
@@ -270,165 +155,24 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
                   itemCount: cinemaNames.length,
                   itemBuilder: (context, index) {
                     final cinemaName = cinemaNames[index];
-                    final cinemaAvailabilities = groupedCinemas[cinemaName]!;
-                    final firstCinema = cinemaAvailabilities.first;
-
-                    // Get booking URL from first showtime if available
-                    final bookingUrl =
-                        firstCinema.showtimes.isNotEmpty &&
-                            firstCinema.showtimes.first.bookingUrl != null
-                        ? firstCinema.showtimes.first.bookingUrl
-                        : null;
-
-                    return Card(
-                      margin: const EdgeInsets.symmetric(
-                        horizontal: 16.0,
-                        vertical: 8.0,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            InkWell(
-                              onTap: () {
-                                setState(() {
-                                  _expandedCinemas[cinemaName] =
-                                      !(_expandedCinemas[cinemaName] ?? false);
-                                });
-                              },
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      cinemaName,
-                                      style: const TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                  if (firstCinema.version != null) ...[
-                                    const SizedBox(width: 8),
-                                    CinemaBadge(
-                                      label: firstCinema.version!,
-                                      color: context.cinemaColors.versionTag,
-                                    ),
-                                  ],
-                                  if (bookingUrl != null) ...[
-                                    const SizedBox(width: 8),
-                                    IconButton(
-                                      icon: const Icon(
-                                        Icons.open_in_new,
-                                        size: 16,
-                                        color: Colors.blue,
-                                      ),
-                                      onPressed: () => _launchUrl(bookingUrl),
-                                      padding: EdgeInsets.zero,
-                                      constraints: const BoxConstraints(),
-                                    ),
-                                  ],
-                                  Icon(
-                                    (_expandedCinemas[cinemaName] ?? false)
-                                        ? Icons.expand_less
-                                        : Icons.expand_more,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (_expandedCinemas[cinemaName] ?? false) ...[
-                              const SizedBox(height: 12),
-                              // Display all dates for this cinema
-                              ...cinemaAvailabilities.map((cinema) {
-                                return Padding(
-                                  padding: const EdgeInsets.only(bottom: 12.0),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        _formatDate(cinema.date),
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 14,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Wrap(
-                                        spacing: 8.0,
-                                        runSpacing: 4.0,
-                                        children: cinema.showtimes.map((
-                                          showtime,
-                                        ) {
-                                          return InkWell(
-                                            onLongPress: () {
-                                              _addToCalendar(
-                                                cinema.cinemaName,
-                                                cinema.date,
-                                                showtime.time,
-                                              );
-                                            },
-                                            onTap: showtime.bookingUrl != null
-                                                ? () => _launchUrl(
-                                                    showtime.bookingUrl!,
-                                                  )
-                                                : null,
-                                            borderRadius: BorderRadius.circular(
-                                              16,
-                                            ),
-                                            child: Chip(
-                                              avatar: const Icon(
-                                                Icons.calendar_today,
-                                                size: 16,
-                                              ),
-                                              label: Text(showtime.time),
-                                              materialTapTargetSize:
-                                                  MaterialTapTargetSize
-                                                      .shrinkWrap,
-                                            ),
-                                          );
-                                        }).toList(),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              }),
-                            ],
-                          ],
-                        ),
-                      ),
+                    return CinemaGroupCard(
+                      cinemaName: cinemaName,
+                      availabilities: groupedCinemas[cinemaName]!,
+                      expanded: _expandedCinemas[cinemaName] ?? false,
+                      onToggle: () {
+                        setState(() {
+                          _expandedCinemas[cinemaName] =
+                              !(_expandedCinemas[cinemaName] ?? false);
+                        });
+                      },
+                      onLaunchUrl: _launchUrl,
+                      onAddToCalendar: _addToCalendar,
                     );
                   },
                 );
               },
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Outlined button with the unmodified official Letterboxd dots decal.
-/// The `neg` variant is for dark backgrounds, `pos` for light ones.
-class _LetterboxdButton extends StatelessWidget {
-  final VoidCallback onPressed;
-
-  const _LetterboxdButton({required this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final variant = dark ? 'neg' : 'pos';
-    return Tooltip(
-      message: 'View on Letterboxd',
-      child: OutlinedButton(
-        onPressed: onPressed,
-        child: SvgPicture.asset(
-          'assets/letterboxd/letterboxd-decal-dots-$variant-rgb.svg',
-          width: 24,
-          height: 24,
-          semanticsLabel: 'View on Letterboxd',
         ),
       ),
     );
