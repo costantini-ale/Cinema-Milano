@@ -272,9 +272,8 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
         children: [
           Text(
             'Showtimes',
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.w700),
           ),
           SegmentedButton<bool>(
             showSelectedIcon: false,

@@ -59,19 +59,16 @@ CardSubtitle cardSubtitle(
 
   final today = DateTime(now.year, now.month, now.day);
   final upcoming = <(DateTime, String)>[];
-  for (final c in movie.cinemas) {
-    if (selectedCinemas.isNotEmpty && !selectedCinemas.contains(c.cinemaName)) {
-      continue;
-    }
-    for (final s in c.showtimes) {
-      if (lateOnly && !isLateShow(s.time)) continue;
-      final at = parseShowtime(c.date, s.time, now: now);
-      if (at == null) continue;
-      if (!allDates && DateTime(at.year, at.month, at.day) != day) continue;
-      if (at.isBefore(now)) continue;
-      addName(c.cinemaName);
-      upcoming.add((at, s.time.trim()));
-    }
+  for (final (c, s, at) in upcomingShowings(
+    movie,
+    now: now,
+    selectedCinemas: selectedCinemas,
+    day: day,
+    allDates: allDates,
+    lateOnly: lateOnly,
+  )) {
+    addName(c.cinemaName);
+    upcoming.add((at, s.time.trim()));
   }
   upcoming.sort((a, b) => a.$1.compareTo(b.$1));
 
@@ -84,27 +81,45 @@ CardSubtitle cardSubtitle(
 
   final labels = [for (final t in shown) label(t)];
   final more = upcoming.length - shown.length;
-  return _result(
-    names,
-    labels,
-    more: more,
-    nothingLeft: upcoming.isEmpty && !allDates && day == today,
-  );
+  return _result(names, labels, more: more);
 }
 
-CardSubtitle _result(
-  List<String> names,
-  List<String> labels, {
-  int more = 0,
-  bool nothingLeft = false,
-}) {
+/// The showings of [movie] that count under the filters: not yet started at
+/// [now], at one of [selectedCinemas] (empty = any), on [day] unless
+/// [allDates], and from the late-show time when [lateOnly]. The grid filter
+/// and the card subtitle both use this, so a film listed always has a time to
+/// show.
+Iterable<(CinemaAvailability, ShowTime, DateTime)> upcomingShowings(
+  MovieAvailability movie, {
+  required DateTime now,
+  Set<String> selectedCinemas = const {},
+  DateTime? day,
+  bool allDates = false,
+  bool lateOnly = false,
+}) sync* {
+  for (final c in movie.cinemas) {
+    if (selectedCinemas.isNotEmpty && !selectedCinemas.contains(c.cinemaName)) {
+      continue;
+    }
+    for (final s in c.showtimes) {
+      if (lateOnly && !isLateShow(s.time)) continue;
+      final at = parseShowtime(c.date, s.time, now: now);
+      if (at == null) continue;
+      if (!allDates && DateTime(at.year, at.month, at.day) != day) continue;
+      if (at.isBefore(now)) continue;
+      yield (c, s, at);
+    }
+  }
+}
+
+CardSubtitle _result(List<String> names, List<String> labels, {int more = 0}) {
   final cinemas = names.isEmpty
       ? null
       : names.length <= 2
       ? names.join(', ')
       : '${names.length} cinemas';
   final times = labels.isEmpty
-      ? (nothingLeft ? 'No more showings today' : null)
+      ? null
       : '${labels.join(' · ')}${more > 0 ? ' +$more' : ''}';
   return CardSubtitle(
     cinemas: cinemas,

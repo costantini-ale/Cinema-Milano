@@ -68,9 +68,11 @@ class _MovieListScreenState extends State<MovieListScreen>
       SharedPreferencesFilterPreferencesStore();
   final Set<String> _selectedCinemas = {};
   Set<String> _favoriteMovieTitles = {};
+  final Set<String> _pendingFavorites = {}; // titles with a save in flight
   late DateTime _selectedDay; // opens on Today
   bool _allDates = false;
-  bool _lateShowsOnly = false; // only shows starting at or after 21:30
+  bool _lateShowsOnly = false; // only shows from lateShowStartLabel on
+  bool _preferencesLoaded = false; // hold the grid until saved filters apply
   String _searchQuery = '';
   bool _searchOpen = false;
   final TextEditingController _searchController = TextEditingController();
@@ -146,9 +148,16 @@ class _MovieListScreenState extends State<MovieListScreen>
   Future<void> _refreshMovies() => Future.wait([_loadTab(0), _loadTab(1)]);
 
   Future<void> _loadPreferences() async {
-    final prefs = await _preferencesStore.load();
+    FilterPreferences prefs;
+    try {
+      prefs = await _preferencesStore.load();
+    } catch (e) {
+      debugPrint('Loading filter preferences failed: $e');
+      prefs = const FilterPreferences();
+    }
     if (!mounted) return;
     setState(() {
+      _preferencesLoaded = true;
       _selectedCinemas
         ..clear()
         ..addAll(prefs.selectedCinemas);
@@ -187,6 +196,9 @@ class _MovieListScreenState extends State<MovieListScreen>
   /// and says so; a successful one confirms, with Undo when removing.
   Future<void> _toggleFavorite(MovieAvailability movieAvail) async {
     final title = movieAvail.movie.title;
+    // A save for this film is still running; a second tap would read the
+    // heart's optimistic state, not the stored one.
+    if (!_pendingFavorites.add(title)) return;
     final messenger = ScaffoldMessenger.of(context);
     final wasFavorite = _favoriteMovieTitles.contains(title);
 
@@ -199,7 +211,9 @@ class _MovieListScreenState extends State<MovieListScreen>
     show(!wasFavorite);
     try {
       await _favoritesService.toggleFavorite(movieAvail);
+      _pendingFavorites.remove(title);
     } catch (e) {
+      _pendingFavorites.remove(title);
       debugPrint('Saving favorite failed: $e');
       if (!mounted) return;
       show(wasFavorite);
@@ -241,9 +255,6 @@ class _MovieListScreenState extends State<MovieListScreen>
     final d = parseShowtime(date, '00:00', now: _now);
     return d == null ? null : DateTime(d.year, d.month, d.day);
   }
-
-  bool _onSelectedDay(CinemaAvailability c) =>
-      _allDates || _dayOf(c.date) == _selectedDay;
 
   /// Today, the other days with showtimes, and the selected day, in order.
   List<DateTime> _dateChoices(List<MovieAvailability> movies) {
@@ -287,26 +298,30 @@ class _MovieListScreenState extends State<MovieListScreen>
         }).toList();
       }
 
-      // Filter by selected date (Now Showing only)
-      if (stages.contains(_Stage.date) && applyDateFilter && !_allDates) {
+      // Date and late shows (Now Showing only): keep films with a showing
+      // still to come, judged exactly as the card subtitle does.
+      final cinemas = stages.contains(_Stage.cinema)
+          ? _selectedCinemas
+          : const <String>{};
+      bool hasUpcoming(MovieAvailability movie, {required bool lateOnly}) =>
+          upcomingShowings(
+            movie,
+            now: _now,
+            selectedCinemas: cinemas,
+            day: _selectedDay,
+            allDates: _allDates,
+            lateOnly: lateOnly,
+          ).isNotEmpty;
+
+      if (stages.contains(_Stage.date) && applyDateFilter) {
         filtered = filtered
-            .where((movie) => movie.cinemas.any(_onSelectedDay))
+            .where((m) => hasUpcoming(m, lateOnly: false))
             .toList();
       }
 
-      // Late shows (Now Showing only): the late show must also be on the
-      // selected date and at one of the selected cinemas.
       if (stages.contains(_Stage.late) && applyDateFilter && _lateShowsOnly) {
         filtered = filtered
-            .where(
-              (movie) => movie.cinemas.any(
-                (c) =>
-                    _onSelectedDay(c) &&
-                    (_selectedCinemas.isEmpty ||
-                        _selectedCinemas.contains(c.cinemaName)) &&
-                    c.showtimes.any((s) => isLateShow(s.time)),
-              ),
-            )
+            .where((m) => hasUpcoming(m, lateOnly: true))
             .toList();
       }
 
@@ -386,7 +401,7 @@ class _MovieListScreenState extends State<MovieListScreen>
       case _Stage.late:
         return (
           message:
-              'Nothing after 21:30'
+              'Nothing after $lateShowStartLabel'
               '${_allDates ? '' : ' $_selectedDayPhrase'}$atCinemas',
           icon: Icons.nightlight_outlined,
           clearsSearch: false,
@@ -612,7 +627,8 @@ class _MovieListScreenState extends State<MovieListScreen>
       // it is pinned and visible in every state.
       body: Column(
         children: [
-          _buildFilterRow(),
+          // Chips would show defaults until the saved choices arrive.
+          if (_preferencesLoaded) _buildFilterRow(),
           Expanded(
             child: TabBarView(
               controller: _tabController,
@@ -638,6 +654,9 @@ class _MovieListScreenState extends State<MovieListScreen>
   Widget _buildTab(int tab, List<MovieAvailability> movies) {
     final key = tab == 0 ? 'nowShowing' : 'comingSoon';
     final load = tab == 0 ? _nowShowingLoad : _comingSoonLoad;
+    if (!_preferencesLoaded) {
+      return _PosterSkeleton(key: ValueKey('skeleton-$key'));
+    }
     if (load.data == null) {
       if (load.error != null && !load.loading) {
         return _TabError(
@@ -716,8 +735,9 @@ class _MovieListScreenState extends State<MovieListScreen>
                   padding: const EdgeInsets.only(right: 8),
                   child: FilterChip(
                     avatar: const Icon(Icons.nightlight_round, size: 18),
-                    label: const Text('From 21:30'),
-                    tooltip: 'Only shows starting at 21:30 or later',
+                    label: Text('From $lateShowStartLabel'),
+                    tooltip:
+                        'Only shows starting at $lateShowStartLabel or later',
                     selected: _lateShowsOnly,
                     showCheckmark: false,
                     onSelected: onNowShowing

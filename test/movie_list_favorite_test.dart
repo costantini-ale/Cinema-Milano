@@ -75,6 +75,19 @@ void main() {
     expect(find.text('Added to favorites'), findsNothing);
   });
 
+  testWidgets('a second tap while a save is pending is ignored', (t) async {
+    final store = _SlowStore();
+    await pumpMovieList(t, source: source(), favorites: store);
+    await t.tap(add());
+    await t.pump();
+    await t.tap(remove());
+    await t.pump();
+    store.gate.complete();
+    await t.pumpAndSettle();
+    expect(remove(), findsOneWidget);
+    expect(store.favorites, hasLength(1));
+  });
+
   testWidgets('failed removal keeps the film favorited', (t) async {
     final favorites = FakeFavoritesStore([movieAt('Dune')])
       ..failOnToggle = true;

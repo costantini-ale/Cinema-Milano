@@ -95,8 +95,14 @@ class FakeFilterPreferencesStore implements FilterPreferencesStore {
 
   FilterPreferences stored;
 
+  /// When set, [load] waits for it; lets a test hold the first build.
+  Completer<void>? loadGate;
+
   @override
-  Future<FilterPreferences> load() async => stored;
+  Future<FilterPreferences> load() async {
+    await loadGate?.future;
+    return stored;
+  }
 
   @override
   Future<void> save(FilterPreferences preferences) async {

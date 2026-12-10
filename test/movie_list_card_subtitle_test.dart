@@ -75,7 +75,54 @@ void main() {
     expect(_times(tester, 'Dune'), '15:00 · 18:00 +2');
   });
 
-  testWidgets('a film with nothing left today says so', (tester) async {
+  testWidgets('a late show that already started is not upcoming', (
+    tester,
+  ) async {
+    await pumpMovieList(
+      tester,
+      now: DateTime(2026, 3, 10, 22, 0),
+      source: FakeMovieSource(
+        current: [
+          movieAt('Dune', [
+            cinemaOn('Anteo', '10/03/2026', ['21:30']),
+          ]),
+          movieAt('Heat', [
+            cinemaOn('Anteo', '10/03/2026', ['23:00']),
+          ]),
+        ],
+      ),
+      preferences: FakeFilterPreferencesStore(
+        const FilterPreferences(lateShowsOnly: true),
+      ),
+    );
+
+    expect(find.text('Dune'), findsNothing);
+    expect(_times(tester, 'Heat'), '23:00');
+  });
+
+  testWidgets('only a past showing at the chosen cinema hides the film', (
+    tester,
+  ) async {
+    await pumpMovieList(
+      tester,
+      source: FakeMovieSource(
+        current: [
+          movieAt('Dune', [
+            cinemaOn('Anteo', '10/03/2026', ['12:00']),
+            cinemaOn('Mexico', '11/03/2026', ['19:00']),
+          ]),
+        ],
+      ),
+      preferences: FakeFilterPreferencesStore(
+        const FilterPreferences(selectedCinemas: {'Mexico'}),
+      ),
+    );
+
+    expect(find.text('Dune'), findsNothing);
+    expect(find.text('Nothing showing today at Mexico'), findsOneWidget);
+  });
+
+  testWidgets('a film with nothing left today is not listed', (tester) async {
     await pumpMovieList(
       tester,
       source: FakeMovieSource(
@@ -87,7 +134,9 @@ void main() {
       ),
     );
 
-    expect(_times(tester, 'Dune'), 'No more showings today');
+    expect(find.text('Dune'), findsNothing);
+    expect(find.text('No more showings today'), findsNothing);
+    expect(find.text('Nothing showing today'), findsOneWidget);
   });
 
   // Story 11: a later day shows all its times, none are "past".

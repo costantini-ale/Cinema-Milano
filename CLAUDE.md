@@ -36,6 +36,10 @@ lib/
 ├── models/movie.dart                # All data models (Movie, ShowTime, CinemaAvailability, MovieAvailability)
 ├── services/
 │   ├── api_service.dart             # HTTP client — all network calls
+│   ├── movie_source.dart            # MovieSource interface (ApiService implements it; fakes in tests)
+│   ├── card_subtitle.dart           # Poster card subtitle + upcomingShowings(), the one predicate behind both grid filtering and subtitle
+│   ├── favorites_store.dart         # FavoritesStore interface (FavoritesService implements it)
+│   ├── filter_preferences_store.dart # Cinema/late-show/date/All-dates filter choices, persisted via SharedPreferences
 │   ├── theme_service.dart           # ChangeNotifier theme state (persisted via SharedPreferences)
 │   ├── favorites_service.dart       # Favorites list (SharedPreferences, JSON)
 │   ├── background_service.dart      # Workmanager task: checks favorites for new showtimes every 2h
@@ -50,7 +54,7 @@ lib/
 
 ### Data flow
 
-`ApiService` fetches `MovieAvailability` objects from the REST backend. The main screen uses `FutureBuilder` to display them; `FavoritesService` persists a subset to SharedPreferences. `BackgroundService` re-fetches favorite movies in a Workmanager isolate, diffs showtimes, and fires local notifications for anything new.
+`ApiService` fetches `MovieAvailability` objects from the REST backend. The main screen keeps a per-tab load state (`_TabLoad`: data, error, loading) so one tab can fail or refresh without affecting the other, and holds the grid behind a skeleton until the saved filters load; `FavoritesService` persists a subset to SharedPreferences. Filter choices (cinemas, late shows, date, All dates) persist via `FilterPreferencesStore`; late-show times derive from `lateShowStartMinutes` in `models/movie.dart`. `BackgroundService` re-fetches favorite movies in a Workmanager isolate, diffs showtimes, and fires local notifications for anything new.
 
 ### State management
 

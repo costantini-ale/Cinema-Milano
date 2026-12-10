@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -35,6 +37,30 @@ bool _selected(WidgetTester t, String label) =>
 
 void main() {
   tearDown(() => Intl.defaultLocale = null);
+
+  testWidgets('no default filters flash before saved ones load', (
+    tester,
+  ) async {
+    final prefs = FakeFilterPreferencesStore(
+      const FilterPreferences(allDates: true),
+    )..loadGate = Completer<void>();
+    await pumpMovieList(
+      tester,
+      source: _source(),
+      preferences: prefs,
+      settle: false,
+    );
+    await tester.pump();
+
+    expect(find.text('Dune'), findsNothing);
+    expect(_chip('Today'), findsNothing);
+    expect(find.byKey(const ValueKey('skeleton-nowShowing')), findsOneWidget);
+
+    prefs.loadGate!.complete();
+    await tester.pumpAndSettle();
+    expect(_selected(tester, 'All dates'), isTrue);
+    expect(find.text('Heat'), findsOneWidget);
+  });
 
   // Story 18.
   testWidgets('opens on Today', (tester) async {
