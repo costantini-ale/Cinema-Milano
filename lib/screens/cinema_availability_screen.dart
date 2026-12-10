@@ -141,7 +141,13 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_movieAvailability.movie.title)),
+      appBar: AppBar(
+        title: Text(_movieAvailability.movie.title),
+        actions: [
+          if (_movieAvailability.movie.letterboxdUrl case final url?)
+            LetterboxdAction(onPressed: () => _launchUrl(url)),
+        ],
+      ),
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

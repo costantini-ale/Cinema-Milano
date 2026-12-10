@@ -3,10 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:app/models/movie.dart';
 import 'package:app/theme/app_theme.dart';
+import 'package:app/services/showtime_dates.dart';
 import 'package:app/widgets/cinema_group_card.dart';
 
 void main() {
-  testWidgets('tapping the version badge still toggles the card', (t) async {
+  testWidgets('tapping the badge explains it; long-press still does', (t) async {
     var toggles = 0;
     await t.pumpWidget(
       MaterialApp(
@@ -33,6 +34,13 @@ void main() {
     );
     await t.tap(find.text('VO'));
     await t.pump();
-    expect(toggles, 1);
+    expect(find.text(versionExplanation('VO')), findsOneWidget);
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    expect(find.text(versionExplanation('VO')), findsNothing);
+
+    await t.longPress(find.text('VO'));
+    await t.pump();
+    expect(find.text(versionExplanation('VO')), findsOneWidget);
   });
 }
