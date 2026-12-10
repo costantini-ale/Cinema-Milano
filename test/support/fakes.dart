@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/models/movie.dart';
 import 'package:app/services/favorites_store.dart';
 import 'package:app/services/filter_preferences_store.dart';
@@ -41,9 +43,15 @@ class FakeMovieSource implements MovieSource {
   int currentCalls = 0;
   int comingSoonCalls = 0;
 
+  /// When set, calls to that list wait for the completer. Lets a test hold a
+  /// load in flight.
+  Completer<void>? currentGate;
+  Completer<void>? comingSoonGate;
+
   @override
   Future<List<MovieAvailability>> getCurrentMovies() async {
     currentCalls++;
+    await currentGate?.future;
     if (currentError != null) throw currentError!;
     return current;
   }
@@ -51,6 +59,7 @@ class FakeMovieSource implements MovieSource {
   @override
   Future<List<MovieAvailability>> getComingSoonMovies() async {
     comingSoonCalls++;
+    await comingSoonGate?.future;
     if (comingSoonError != null) throw comingSoonError!;
     return comingSoon;
   }

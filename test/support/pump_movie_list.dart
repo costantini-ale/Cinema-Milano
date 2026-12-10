@@ -17,6 +17,7 @@ Future<void> pumpMovieList(
   Size size = const Size(400, 800),
   double textScale = 1,
   ThemeData? theme,
+  bool settle = true,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -39,5 +40,5 @@ Future<void> pumpMovieList(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  settle ? await tester.pumpAndSettle() : await tester.pump();
 }

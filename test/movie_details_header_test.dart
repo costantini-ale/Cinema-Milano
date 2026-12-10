@@ -82,7 +82,7 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: SizedBox(
-            height: 300,
+            width: 150,
             child: PosterCard(
               movie: movie,
               onTap: () {},
