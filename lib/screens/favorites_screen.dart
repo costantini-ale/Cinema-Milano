@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import '../models/movie.dart';
 import '../services/favorites_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/details_route.dart';
 import '../widgets/poster_card.dart';
 import 'cinema_availability_screen.dart';
 
@@ -31,16 +33,18 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Favorites')),
+      appBar: AppBar(title: Text(context.l10n.favorites)),
       body: FutureBuilder<List<MovieAvailability>>(
         future: _favoritesFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           } else if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
+            return Center(
+              child: Text(context.l10n.favoritesError('${snapshot.error}')),
+            );
           } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
-            return const Center(child: Text('No favorites yet.'));
+            return Center(child: Text(context.l10n.noFavoritesYet));
           }
 
           final movies = snapshot.data!;
@@ -70,8 +74,8 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                 onTap: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(
-                      builder: (context) => CinemaAvailabilityScreen(
+                    detailsRoute(
+                      (context) => CinemaAvailabilityScreen(
                         heroScope: heroScope,
                         movieAvailability: movieAvail,
                       ),

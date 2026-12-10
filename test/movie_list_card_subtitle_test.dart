@@ -12,14 +12,14 @@ import 'support/pump_movie_list.dart';
 Finder _card(String title) =>
     find.ancestor(of: find.text(title), matching: find.byType(PosterCard));
 
-String _cinemas(WidgetTester t, String title) => t
-    .widget<Text>(
-      find.descendant(
-        of: _card(title),
-        matching: find.byKey(PosterCard.subtitleKey),
-      ),
-    )
-    .data!;
+// Cards no longer name the cinemas; that lives on the details screen.
+void _expectNoCinemaLine(String title) => expect(
+  find.descendant(
+    of: _card(title),
+    matching: find.byKey(PosterCard.subtitleKey),
+  ),
+  findsNothing,
+);
 
 String? _times(WidgetTester t, String title) {
   final f = find.descendant(
@@ -31,7 +31,7 @@ String? _times(WidgetTester t, String title) {
 
 void main() {
   // Stories 11, 13.
-  testWidgets('card lists only cinemas on the selected date, with times', (
+  testWidgets('card shows the times on the selected date, not the cinemas', (
     tester,
   ) async {
     await pumpMovieList(
@@ -46,7 +46,7 @@ void main() {
       ),
     );
 
-    expect(_cinemas(tester, 'Dune'), 'Anteo');
+    _expectNoCinemaLine('Dune');
     expect(_times(tester, 'Dune'), '18:00 · 20:00');
   });
 
@@ -73,31 +73,6 @@ void main() {
     );
 
     expect(_times(tester, 'Dune'), '15:00 · 18:00 +2');
-  });
-
-  testWidgets('a late show that already started is not upcoming', (
-    tester,
-  ) async {
-    await pumpMovieList(
-      tester,
-      now: DateTime(2026, 3, 10, 22, 0),
-      source: FakeMovieSource(
-        current: [
-          movieAt('Dune', [
-            cinemaOn('Anteo', '10/03/2026', ['21:30']),
-          ]),
-          movieAt('Heat', [
-            cinemaOn('Anteo', '10/03/2026', ['23:00']),
-          ]),
-        ],
-      ),
-      preferences: FakeFilterPreferencesStore(
-        const FilterPreferences(lateShowsOnly: true),
-      ),
-    );
-
-    expect(find.text('Dune'), findsNothing);
-    expect(_times(tester, 'Heat'), '23:00');
   });
 
   testWidgets('only a past showing at the chosen cinema hides the film', (
@@ -175,11 +150,11 @@ void main() {
       ),
     );
 
-    expect(_cinemas(tester, 'Dune'), 'Mexico');
+    _expectNoCinemaLine('Dune');
     expect(_times(tester, 'Dune'), '17:00');
   });
 
-  testWidgets('many cinemas collapse to a count', (tester) async {
+  testWidgets('many cinemas still show no cinema line', (tester) async {
     await pumpMovieList(
       tester,
       source: FakeMovieSource(
@@ -193,31 +168,8 @@ void main() {
       ),
     );
 
-    expect(_cinemas(tester, 'Dune'), '3 cinemas');
+    _expectNoCinemaLine('Dune');
     expect(_times(tester, 'Dune'), '17:00 · 18:00 +1');
-  });
-
-  // Story 15.
-  testWidgets('late-show filter keeps only late times and their cinemas', (
-    tester,
-  ) async {
-    await pumpMovieList(
-      tester,
-      source: FakeMovieSource(
-        current: [
-          movieAt('Dune', [
-            cinemaOn('Anteo', '10/03/2026', ['18:00', '21:30']),
-            cinemaOn('Mexico', '10/03/2026', ['20:00']),
-          ]),
-        ],
-      ),
-      preferences: FakeFilterPreferencesStore(
-        const FilterPreferences(lateShowsOnly: true),
-      ),
-    );
-
-    expect(_cinemas(tester, 'Dune'), 'Anteo');
-    expect(_times(tester, 'Dune'), '21:30');
   });
 
   testWidgets('All dates shows the next time with its day', (tester) async {
@@ -236,11 +188,11 @@ void main() {
       ),
     );
 
-    expect(_cinemas(tester, 'Dune'), 'Anteo, Mexico');
+    _expectNoCinemaLine('Dune');
     expect(_times(tester, 'Dune'), 'Tomorrow 20:00 +2');
   });
 
-  testWidgets('Coming Soon cards list cinemas under the cinema filter only', (
+  testWidgets('Coming Soon cards show no cinema line', (
     tester,
   ) async {
     await pumpMovieList(
@@ -260,7 +212,7 @@ void main() {
     await tester.tap(find.text('Coming Soon'));
     await tester.pumpAndSettle();
 
-    expect(_cinemas(tester, 'Tenet'), 'Mexico');
+    _expectNoCinemaLine('Tenet');
     expect(_times(tester, 'Tenet'), isNull);
   });
 
@@ -316,9 +268,10 @@ void main() {
         ),
       );
       final times = tester.widget<Text>(find.byKey(PosterCard.detailKey));
-      final bg = theme.cardTheme.color ?? theme.colorScheme.surfaceContainerLow;
-      expect(times.style!.color, theme.colorScheme.onSurface);
-      expect(_contrast(times.style!.color!, bg), greaterThanOrEqualTo(4.5));
+      // The times sit over the poster on a dark scrim, whatever the theme.
+      const scrim = Color(0xFF1A1A1A);
+      expect(times.style!.color, Colors.white);
+      expect(_contrast(times.style!.color!, scrim), greaterThanOrEqualTo(4.5));
       final inTree = Theme.of(tester.element(find.byKey(PosterCard.detailKey)));
       expect(times.style!.fontSize, inTree.textTheme.bodySmall!.fontSize);
     });

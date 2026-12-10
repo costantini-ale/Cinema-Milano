@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import '../models/movie.dart';
 import '../services/showtime_dates.dart';
 import '../services/showtime_parser.dart';
@@ -15,7 +16,7 @@ class VersionBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-    message: versionExplanation(version),
+    message: versionExplanation(version, context.l10n),
     triggerMode: TooltipTriggerMode.tap,
     child: CinemaBadge(label: version, color: context.cinemaColors.versionTag),
   );
@@ -137,7 +138,7 @@ class CinemaGroupCard extends StatelessWidget {
                     return Padding(
                       padding: const EdgeInsets.only(top: 8.0),
                       child: Text(
-                        'No more showtimes today \u2014 tap to see all',
+                        context.l10n.noMoreShowtimesToday,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),

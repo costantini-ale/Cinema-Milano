@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../services/update_service.dart';
 
 /// Shows the "update available" dialog for [release]: changelog, then
@@ -56,7 +57,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       if (!mounted) return;
       setState(() {
         _stage = _Stage.error;
-        _message = 'Download failed: $e';
+        _message = context.l10n.downloadFailed('$e');
       });
     }
   }
@@ -69,12 +70,12 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       if (!mounted) return;
       setState(() {
         _message = result == InstallResult.permissionRequired
-            ? 'Allow "Install unknown apps" for this app, then come back and tap Install.'
+            ? context.l10n.installPermissionRequired
             : null;
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _message = 'Could not start the installer: $e');
+      setState(() => _message = context.l10n.installerFailed('$e'));
     }
   }
 
@@ -89,7 +90,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
     final theme = Theme.of(context);
 
     return AlertDialog(
-      title: Text('Update available: v${release.version}'),
+      title: Text(context.l10n.updateAvailable(release.version)),
       content: SizedBox(
         width: double.maxFinite,
         child: Column(
@@ -98,17 +99,17 @@ class _UpdateDialogState extends State<_UpdateDialog> {
           children: [
             if (release.apkSize > 0)
               Text(
-                'Download size: ${_mb(release.apkSize)} MB',
+                context.l10n.downloadSize(_mb(release.apkSize)),
                 style: theme.textTheme.bodySmall,
               ),
             const SizedBox(height: 12),
-            Text("What's new", style: theme.textTheme.titleSmall),
+            Text(context.l10n.whatsNew, style: theme.textTheme.titleSmall),
             const SizedBox(height: 4),
             Flexible(
               child: SingleChildScrollView(
                 child: Text(
                   release.changelog.isEmpty
-                      ? 'No release notes.'
+                      ? context.l10n.noReleaseNotes
                       : release.changelog,
                 ),
               ),
@@ -119,7 +120,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                 child: TextButton(
                   onPressed: _skip,
                   style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                  child: const Text('Skip this version'),
+                  child: Text(context.l10n.skipThisVersion),
                 ),
               ),
             if (_stage == _Stage.downloading) ...[
@@ -128,8 +129,10 @@ class _UpdateDialogState extends State<_UpdateDialog> {
               const SizedBox(height: 4),
               Text(
                 _progress == null
-                    ? 'Downloading…'
-                    : 'Downloading… ${(_progress! * 100).round()}%',
+                    ? context.l10n.downloading
+                    : context.l10n.downloadingPercent(
+                        (_progress! * 100).round(),
+                      ),
                 style: theme.textTheme.bodySmall,
               ),
             ],
@@ -151,24 +154,24 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         _Stage.prompt => [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Later'),
+            child: Text(context.l10n.later),
           ),
-          FilledButton(onPressed: _download, child: const Text('Update')),
+          FilledButton(onPressed: _download, child: Text(context.l10n.update)),
         ],
         _Stage.downloading => [],
         _Stage.ready => [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
+            child: Text(context.l10n.close),
           ),
-          FilledButton(onPressed: _install, child: const Text('Install')),
+          FilledButton(onPressed: _install, child: Text(context.l10n.install)),
         ],
         _Stage.error => [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
+            child: Text(context.l10n.close),
           ),
-          FilledButton(onPressed: _download, child: const Text('Retry')),
+          FilledButton(onPressed: _download, child: Text(context.l10n.retry)),
         ],
       },
     );

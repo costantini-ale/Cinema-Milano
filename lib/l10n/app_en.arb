@@ -1,0 +1,346 @@
+{
+  "@@locale": "en",
+  "appearance": "Appearance",
+  "settings": "Settings",
+  "themeSystem": "System Default",
+  "themeLight": "Light Theme",
+  "themeDark": "Dark Theme",
+  "themeNeon": "Neon Theme",
+  "language": "Language",
+  "languageSystem": "System Default",
+  "languageEnglish": "English",
+  "languageItalian": "Italiano",
+  "updates": "Updates",
+  "checkForUpdates": "Check for updates",
+  "currentVersion": "Current version: v{version}",
+  "@currentVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "checkOnLaunch": "Check on launch",
+  "checkOnLaunchHint": "Show a prompt when a new version is out",
+  "latestVersion": "You're on the latest version",
+  "updateCheckFailed": "Could not check for updates: {error}",
+  "@updateCheckFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "updateAvailable": "Update available: v{version}",
+  "@updateAvailable": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadSize": "Download size: {size} MB",
+  "@downloadSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "whatsNew": "What's new",
+  "noReleaseNotes": "No release notes.",
+  "skipThisVersion": "Skip this version",
+  "downloading": "Downloading…",
+  "downloadingPercent": "Downloading… {percent}%",
+  "@downloadingPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadFailed": "Download failed: {error}",
+  "@downloadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "installPermissionRequired": "Allow \"Install unknown apps\" for this app, then come back and tap Install.",
+  "installerFailed": "Could not start the installer: {error}",
+  "@installerFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "later": "Later",
+  "update": "Update",
+  "close": "Close",
+  "install": "Install",
+  "retry": "Retry",
+  "favorites": "Favorites",
+  "favoritesError": "Error: {error}",
+  "@favoritesError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "noFavoritesYet": "No favorites yet.",
+  "addToFavorites": "Add to favorites",
+  "removeFromFavorites": "Remove from favorites",
+  "addedToFavorites": "Added to favorites",
+  "removedFromFavorites": "Removed from favorites",
+  "undo": "Undo",
+  "couldntSaveFavorite": "Couldn't save favorite. Try again.",
+  "searchHint": "Search movies...",
+  "closeSearch": "Close search",
+  "search": "Search",
+  "refresh": "Refresh",
+  "nowShowing": "Now Showing",
+  "comingSoon": "Coming Soon",
+  "couldntRefreshTab": "Couldn't refresh {tab}. Showing the films from your last update.",
+  "@couldntRefreshTab": {
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      }
+    }
+  },
+  "couldntLoadTab": "Couldn't load {tab}. Check your connection and try again.",
+  "@couldntLoadTab": {
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      }
+    }
+  },
+  "loadingFilms": "Loading films",
+  "cinemas": "Cinemas",
+  "chooseCinemas": "Choose cinemas",
+  "clear": "Clear",
+  "cinemasApplyToBoth": "Applies to Now Showing and Coming Soon",
+  "clearCinemaFilter": "Clear cinema filter",
+  "cinemaCount": "{count, plural, =1{{count} cinema} other{{count} cinemas}}",
+  "@cinemaCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cinemaFilterChip": "{count, plural, =1{{count} cinema: {names}} other{{count} cinemas: {names}}}",
+  "@cinemaFilterChip": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "allDates": "All dates",
+  "today": "Today",
+  "tomorrow": "Tomorrow",
+  "emptyNoMatchSearch": "No films match “{query}”",
+  "@emptyNoMatchSearch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "emptyNoUpcomingMatchSearch": "No upcoming films match “{query}”",
+  "@emptyNoUpcomingMatchSearch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "emptyNothingShowingOn": "Nothing showing {when}{cinemas}",
+  "@emptyNothingShowingOn": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "cinemas": {
+        "type": "String"
+      }
+    }
+  },
+  "emptyNothingShowing": "Nothing showing{cinemas}",
+  "@emptyNothingShowing": {
+    "placeholders": {
+      "cinemas": {
+        "type": "String"
+      }
+    }
+  },
+  "emptyNoUpcoming": "No upcoming films{cinemas}",
+  "@emptyNoUpcoming": {
+    "placeholders": {
+      "cinemas": {
+        "type": "String"
+      }
+    }
+  },
+  "emptyNoFilmsNow": "No films showing right now",
+  "emptyNoUpcomingListed": "No upcoming films listed yet",
+  "atCinemas": " at {names}",
+  "@atCinemas": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "onDate": "on {date}",
+  "@onDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clearSearch": "Clear Search",
+  "clearFilters": "Clear filters",
+  "tonightAtAnteo": "Tonight at Anteo",
+  "tonightNext": "Next {time}",
+  "@tonightNext": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "tonightSemantics": "{title}, tonight at Anteo, {times}",
+  "@tonightSemantics": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "times": {
+        "type": "String"
+      }
+    }
+  },
+  "cardSemanticsAt": "at {cinemas}",
+  "@cardSemanticsAt": {
+    "placeholders": {
+      "cinemas": {
+        "type": "String"
+      }
+    }
+  },
+  "cardSemanticsNext": "next showtime {next}",
+  "@cardSemanticsNext": {
+    "placeholders": {
+      "next": {
+        "type": "String"
+      }
+    }
+  },
+  "directedBy": "Directed by ",
+  "plotLess": "less",
+  "plotMore": "more",
+  "viewOnLetterboxd": "View on Letterboxd",
+  "showtimes": "Showtimes",
+  "byDate": "By date",
+  "byCinema": "By cinema",
+  "nextShow": "Next: {day} {time} · {cinema}",
+  "@nextShow": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      },
+      "cinema": {
+        "type": "String"
+      }
+    }
+  },
+  "noUpcomingShowtimes": "No upcoming showtimes for this film.",
+  "notifyWhenShowtimes": "We'll notify you when showtimes appear.",
+  "alertMe": "Alert me",
+  "noMoreShowtimesToday": "No more showtimes today — tap to see all",
+  "noBookingLink": "No booking link",
+  "book": "Book",
+  "addToCalendar": "Add to calendar",
+  "chipNoBooking": "{time}, no booking link",
+  "@chipNoBooking": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "chipBookable": "{time}, bookable",
+  "@chipBookable": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "chipHintOptions": "Opens options",
+  "chipHintBook": "Double tap to book. Long press for more options",
+  "versionExplanation": "Version: {version}. How this screening is presented, for example in original language or in 3D.",
+  "@versionExplanation": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarFailed": "Failed to add to calendar: {reason}",
+  "@calendarFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarCantRead": "couldn't read the showtime date or time",
+  "calendarNoApp": "no calendar app accepted the event. Check that a calendar app is installed.",
+  "calendarError": "the calendar app reported an error. Check that a calendar app is installed and try again.",
+  "calendarCantOpen": "Couldn't open the calendar. Open your calendar app to see the event.",
+  "calendarAdded": "Added to calendar: {title}, {when}",
+  "@calendarAdded": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "open": "Open",
+  "bookingPageFailed": "Couldn't open the booking page. Check your connection or that a browser is installed.",
+  "notificationChannelName": "CineMilano Notifications",
+  "notificationChannelDescription": "Notifications for new movie showtimes",
+  "notificationTitle": "New Showtimes for {title}",
+  "@notificationTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationBody": "Found new times: {times}",
+  "@notificationBody": {
+    "placeholders": {
+      "times": {
+        "type": "String"
+      }
+    }
+  }
+}

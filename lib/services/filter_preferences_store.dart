@@ -4,15 +4,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 class FilterPreferences {
   const FilterPreferences({
     this.selectedCinemas = const {},
-    this.lateShowsOnly = false,
     this.selectedDate,
     this.allDates = false,
   });
 
   final Set<String> selectedCinemas;
-
-  /// Only shows starting at or after 21:30.
-  final bool lateShowsOnly;
 
   /// Last chosen day as `yyyy-MM-dd`; null = never chosen (opens on Today).
   /// A day in the past is ignored by the screen, which opens on Today.
@@ -32,7 +28,6 @@ abstract class FilterPreferencesStore {
 class SharedPreferencesFilterPreferencesStore
     implements FilterPreferencesStore {
   static const String _cinemasKey = 'filter_cinemas';
-  static const String _lateKey = 'filter_late_shows';
   static const String _dateKey = 'filter_date';
   static const String _allDatesKey = 'filter_all_dates';
 
@@ -41,7 +36,6 @@ class SharedPreferencesFilterPreferencesStore
     final prefs = await SharedPreferences.getInstance();
     return FilterPreferences(
       selectedCinemas: (prefs.getStringList(_cinemasKey) ?? const []).toSet(),
-      lateShowsOnly: prefs.getBool(_lateKey) ?? false,
       selectedDate: prefs.getString(_dateKey),
       allDates: prefs.getBool(_allDatesKey) ?? false,
     );
@@ -54,7 +48,6 @@ class SharedPreferencesFilterPreferencesStore
       _cinemasKey,
       preferences.selectedCinemas.toList()..sort(),
     );
-    await prefs.setBool(_lateKey, preferences.lateShowsOnly);
     await prefs.setBool(_allDatesKey, preferences.allDates);
     final date = preferences.selectedDate;
     if (date == null) {

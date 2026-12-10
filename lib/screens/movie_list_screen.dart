@@ -1,23 +1,33 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import '../models/movie.dart';
 import '../services/api_service.dart';
 import '../services/card_subtitle.dart';
 import '../services/favorites_service.dart';
 import '../services/favorites_store.dart';
 import '../services/filter_preferences_store.dart';
+import '../services/locale_service.dart';
 import '../services/movie_source.dart';
 import '../services/showtime_dates.dart';
 import '../services/showtime_parser.dart';
 import '../services/theme_service.dart';
+import '../services/tonight_at_anteo.dart';
+import '../widgets/film_frame.dart';
+import '../widgets/marquee_band.dart';
 import 'cinema_availability_screen.dart';
 import 'favorites_screen.dart';
 import 'settings_screen.dart';
 import '../services/update_service.dart';
+import '../widgets/film_strip_grid.dart';
+import '../widgets/details_route.dart';
 import '../widgets/poster_card.dart';
 import '../widgets/update_dialog.dart';
 
 class MovieListScreen extends StatefulWidget {
   final ThemeController themeController;
+
+  /// The language choice shown in Settings; the picker is hidden without it.
+  final LocaleController? localeController;
 
   /// Where movies come from; defaults to the HTTP [ApiService].
   final MovieSource? movieSource;
@@ -35,6 +45,7 @@ class MovieListScreen extends StatefulWidget {
   const MovieListScreen({
     super.key,
     required this.themeController,
+    this.localeController,
     this.movieSource,
     this.favoritesStore,
     this.filterPreferencesStore,
@@ -48,6 +59,61 @@ class MovieListScreen extends StatefulWidget {
 /// Load state of one tab. [data] survives a refresh, so films stay on screen
 /// while a reload runs or after it fails; [error] only decides the screen
 /// when there is no [data] yet.
+const double _tabBarHeight = 38;
+
+/// Tabs stacked over a filter row. Scrolling shrinks the header from
+/// `pinnedHeight + collapsibleHeight` down to `pinnedHeight`, clipping the tabs
+/// away while the filter row stays put.
+class _CollapsingTabsHeader extends SliverPersistentHeaderDelegate {
+  const _CollapsingTabsHeader({
+    required this.collapsibleHeight,
+    required this.pinnedHeight,
+    required this.color,
+    required this.tabsColor,
+    required this.tabs,
+    required this.filters,
+  });
+
+  final double collapsibleHeight;
+  final double pinnedHeight;
+  final Color color;
+  final Color tabsColor;
+  final Widget tabs;
+  final Widget? filters;
+
+  @override
+  double get minExtent => pinnedHeight;
+  @override
+  double get maxExtent => pinnedHeight + collapsibleHeight;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
+    return ClipRect(
+      child: OverflowBox(
+        alignment: Alignment.bottomCenter,
+        minHeight: maxExtent,
+        maxHeight: maxExtent,
+        child: Column(
+          children: [
+            ColoredBox(
+              color: tabsColor,
+              child: SizedBox(height: collapsibleHeight, child: tabs),
+            ),
+            if (filters != null)
+              ColoredBox(
+                color: color,
+                child: SizedBox(height: pinnedHeight, child: filters),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(_CollapsingTabsHeader old) => true;
+}
+
 class _TabLoad {
   const _TabLoad({this.data, this.error, this.loading = false});
 
@@ -71,7 +137,6 @@ class _MovieListScreenState extends State<MovieListScreen>
   final Set<String> _pendingFavorites = {}; // titles with a save in flight
   late DateTime _selectedDay; // opens on Today
   bool _allDates = false;
-  bool _lateShowsOnly = false; // only shows from lateShowStartLabel on
   bool _preferencesLoaded = false; // hold the grid until saved filters apply
   String _searchQuery = '';
   bool _searchOpen = false;
@@ -136,8 +201,11 @@ class _MovieListScreenState extends State<MovieListScreen>
           ..showSnackBar(
             SnackBar(
               content: Text(
-                "Couldn't refresh ${isNowShowing ? 'Now Showing' : 'Coming Soon'}. "
-                'Showing the films from your last update.',
+                context.l10n.couldntRefreshTab(
+                  isNowShowing
+                      ? context.l10n.nowShowing
+                      : context.l10n.comingSoon,
+                ),
               ),
             ),
           );
@@ -161,7 +229,6 @@ class _MovieListScreenState extends State<MovieListScreen>
       _selectedCinemas
         ..clear()
         ..addAll(prefs.selectedCinemas);
-      _lateShowsOnly = prefs.lateShowsOnly;
       _allDates = prefs.allDates;
       // A day that has passed (or can't be read) falls back to Today.
       final saved = DateTime.tryParse(prefs.selectedDate ?? '');
@@ -176,7 +243,6 @@ class _MovieListScreenState extends State<MovieListScreen>
     _preferencesStore.save(
       FilterPreferences(
         selectedCinemas: {..._selectedCinemas},
-        lateShowsOnly: _lateShowsOnly,
         selectedDate: _isoDay(_selectedDay),
         allDates: _allDates,
       ),
@@ -220,7 +286,7 @@ class _MovieListScreenState extends State<MovieListScreen>
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(content: Text("Couldn't save favorite. Try again.")),
+          SnackBar(content: Text(context.l10n.couldntSaveFavorite)),
         );
       return;
     }
@@ -230,11 +296,13 @@ class _MovieListScreenState extends State<MovieListScreen>
       ..showSnackBar(
         SnackBar(
           content: Text(
-            wasFavorite ? 'Removed from favorites' : 'Added to favorites',
+            wasFavorite
+                ? context.l10n.removedFromFavorites
+                : context.l10n.addedToFavorites,
           ),
           action: wasFavorite
               ? SnackBarAction(
-                  label: 'Undo',
+                  label: context.l10n.undo,
                   onPressed: () => _toggleFavorite(movieAvail),
                 )
               : null,
@@ -298,31 +366,21 @@ class _MovieListScreenState extends State<MovieListScreen>
         }).toList();
       }
 
-      // Date and late shows (Now Showing only): keep films with a showing
+      // Date (Now Showing only): keep films with a showing
       // still to come, judged exactly as the card subtitle does.
       final cinemas = stages.contains(_Stage.cinema)
           ? _selectedCinemas
           : const <String>{};
-      bool hasUpcoming(MovieAvailability movie, {required bool lateOnly}) =>
-          upcomingShowings(
-            movie,
-            now: _now,
-            selectedCinemas: cinemas,
-            day: _selectedDay,
-            allDates: _allDates,
-            lateOnly: lateOnly,
-          ).isNotEmpty;
+      bool hasUpcoming(MovieAvailability movie) => upcomingShowings(
+        movie,
+        now: _now,
+        selectedCinemas: cinemas,
+        day: _selectedDay,
+        allDates: _allDates,
+      ).isNotEmpty;
 
       if (stages.contains(_Stage.date) && applyDateFilter) {
-        filtered = filtered
-            .where((m) => hasUpcoming(m, lateOnly: false))
-            .toList();
-      }
-
-      if (stages.contains(_Stage.late) && applyDateFilter && _lateShowsOnly) {
-        filtered = filtered
-            .where((m) => hasUpcoming(m, lateOnly: true))
-            .toList();
+        filtered = filtered.where(hasUpcoming).toList();
       }
 
       // Filter by search query
@@ -374,7 +432,7 @@ class _MovieListScreenState extends State<MovieListScreen>
     final isRelative =
         _selectedDay == _today ||
         _selectedDay == DateTime(_today.year, _today.month, _today.day + 1);
-    return isRelative ? label.toLowerCase() : 'on $label';
+    return isRelative ? label.toLowerCase() : context.l10n.onDate(label);
   }
 
   /// The empty-state copy for a tab, naming what produced no films.
@@ -385,31 +443,25 @@ class _MovieListScreenState extends State<MovieListScreen>
         (nowShowing ? _nowShowingLoad.data : _comingSoonLoad.data) ?? const [];
     final cause = _emptyCause(all, nowShowing: nowShowing);
     final names = _selectedCinemas.toList()..sort();
-    final atCinemas = _selectedCinemas.isEmpty ? '' : ' at ${names.join(', ')}';
+    final l10n = context.l10n;
+    final atCinemas = _selectedCinemas.isEmpty
+        ? ''
+        : l10n.atCinemas(names.join(', '));
     final query = _searchQuery.trim();
 
     switch (cause) {
       case _Stage.search:
         return (
           message: nowShowing
-              ? 'No films match “$query”'
-              : 'No upcoming films match “$query”',
+              ? l10n.emptyNoMatchSearch(query)
+              : l10n.emptyNoUpcomingMatchSearch(query),
           icon: Icons.search_off,
           clearsSearch: true,
           clearsFilters: false,
         );
-      case _Stage.late:
-        return (
-          message:
-              'Nothing after $lateShowStartLabel'
-              '${_allDates ? '' : ' $_selectedDayPhrase'}$atCinemas',
-          icon: Icons.nightlight_outlined,
-          clearsSearch: false,
-          clearsFilters: true,
-        );
       case _Stage.date:
         return (
-          message: 'Nothing showing $_selectedDayPhrase$atCinemas',
+          message: l10n.emptyNothingShowingOn(_selectedDayPhrase, atCinemas),
           icon: Icons.event_busy_outlined,
           clearsSearch: false,
           clearsFilters: true,
@@ -417,8 +469,8 @@ class _MovieListScreenState extends State<MovieListScreen>
       case _Stage.cinema:
         return (
           message: nowShowing
-              ? 'Nothing showing$atCinemas'
-              : 'No upcoming films$atCinemas',
+              ? l10n.emptyNothingShowing(atCinemas)
+              : l10n.emptyNoUpcoming(atCinemas),
           icon: Icons.theaters_outlined,
           clearsSearch: false,
           clearsFilters: true,
@@ -426,8 +478,8 @@ class _MovieListScreenState extends State<MovieListScreen>
       case null:
         return (
           message: nowShowing
-              ? 'No films showing right now'
-              : 'No upcoming films listed yet',
+              ? l10n.emptyNoFilmsNow
+              : l10n.emptyNoUpcomingListed,
           icon: Icons.movie_filter_outlined,
           clearsSearch: false,
           clearsFilters: false,
@@ -435,15 +487,14 @@ class _MovieListScreenState extends State<MovieListScreen>
     }
   }
 
-  /// Undoes the filters that can empty the tab: all dates, late show off,
-  /// no cinema selection. Coming Soon only has the cinema filter, so it
+  /// Undoes the filters that can empty the tab: all dates, no cinema
+  /// selection. Coming Soon only has the cinema filter, so it
   /// leaves the Now Showing date choices alone.
   void _clearFilters({required bool nowShowing}) {
     setState(() {
       _selectedCinemas.clear();
       if (nowShowing) {
         _allDates = true;
-        _lateShowsOnly = false;
       }
     });
     _savePreferences();
@@ -491,7 +542,7 @@ class _MovieListScreenState extends State<MovieListScreen>
                     children: [
                       Expanded(
                         child: Text(
-                          'Cinemas',
+                          context.l10n.cinemas,
                           style: theme.textTheme.titleLarge,
                         ),
                       ),
@@ -499,7 +550,7 @@ class _MovieListScreenState extends State<MovieListScreen>
                         onPressed: _selectedCinemas.isEmpty
                             ? null
                             : () => change(_selectedCinemas.clear),
-                        child: const Text('Clear'),
+                        child: Text(context.l10n.clear),
                       ),
                     ],
                   ),
@@ -507,7 +558,7 @@ class _MovieListScreenState extends State<MovieListScreen>
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
                   child: Text(
-                    'Applies to Now Showing and Coming Soon',
+                    context.l10n.cinemasApplyToBoth,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -553,13 +604,14 @@ class _MovieListScreenState extends State<MovieListScreen>
       // between tabs. Loading, error and empty states render in the body.
       appBar: AppBar(
         automaticallyImplyLeading: false,
+        toolbarHeight: 44,
         title: _searchOpen
             ? TextField(
                 controller: _searchController,
                 autofocus: true,
                 textInputAction: TextInputAction.search,
-                decoration: const InputDecoration(
-                  hintText: 'Search movies...',
+                decoration: InputDecoration(
+                  hintText: context.l10n.searchHint,
                   border: InputBorder.none,
                 ),
                 onChanged: (value) => setState(() => _searchQuery = value),
@@ -573,24 +625,24 @@ class _MovieListScreenState extends State<MovieListScreen>
             ? [
                 IconButton(
                   icon: const Icon(Icons.close),
-                  tooltip: 'Close search',
+                  tooltip: context.l10n.closeSearch,
                   onPressed: _closeSearch,
                 ),
               ]
             : [
                 IconButton(
                   icon: const Icon(Icons.search),
-                  tooltip: 'Search',
+                  tooltip: context.l10n.search,
                   onPressed: () => setState(() => _searchOpen = true),
                 ),
                 IconButton(
                   icon: const Icon(Icons.refresh),
-                  tooltip: 'Refresh',
+                  tooltip: context.l10n.refresh,
                   onPressed: _refreshMovies,
                 ),
                 IconButton(
                   icon: const Icon(Icons.favorite),
-                  tooltip: 'Favorites',
+                  tooltip: context.l10n.favorites,
                   onPressed: () {
                     Navigator.push(
                       context,
@@ -602,49 +654,70 @@ class _MovieListScreenState extends State<MovieListScreen>
                 ),
                 IconButton(
                   icon: const Icon(Icons.settings),
-                  tooltip: 'Settings',
+                  tooltip: context.l10n.settings,
                   onPressed: () {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
                         builder: (context) => SettingsScreen(
                           themeController: widget.themeController,
+                          localeController: widget.localeController,
                         ),
                       ),
                     );
                   },
                 ),
               ],
-        bottom: TabBar(
+      ),
+      // Tabs float: they collapse as soon as the grid scrolls up and return on
+      // the first scroll down. The filter row pins under them (or under the
+      // app bar when the tabs are away), so it is visible in every state.
+      body: NestedScrollView(
+        floatHeaderSlivers: true,
+        headerSliverBuilder: (context, _) {
+          final theme = Theme.of(context);
+          final filterHeight = _preferencesLoaded
+              ? MediaQuery.textScalerOf(context).scale(56)
+              : 0.0;
+          return [
+            // One pinned + floating header: the filter row is the part that
+            // always stays; the tabs above it collapse away on scroll.
+            SliverPersistentHeader(
+              pinned: true,
+              floating: true,
+              delegate: _CollapsingTabsHeader(
+                collapsibleHeight: _tabBarHeight,
+                pinnedHeight: filterHeight,
+                color: theme.colorScheme.surface,
+                tabsColor:
+                    theme.appBarTheme.backgroundColor ??
+                    theme.colorScheme.surface,
+                tabs: TabBar(
+                  controller: _tabController,
+                  tabs: [
+                    Tab(height: _tabBarHeight, text: context.l10n.nowShowing),
+                    Tab(height: _tabBarHeight, text: context.l10n.comingSoon),
+                  ],
+                ),
+                // Chips would show defaults until the saved choices arrive.
+                filters: _preferencesLoaded ? _buildFilterRow() : null,
+              ),
+            ),
+          ];
+        },
+        body: TabBarView(
           controller: _tabController,
-          tabs: const [
-            Tab(text: 'Now Showing'),
-            Tab(text: 'Coming Soon'),
+          children: [
+            _buildTab(
+              0,
+              _filterMovies(
+                _nowShowingLoad.data ?? const [],
+                applyDateFilter: true,
+              ),
+            ),
+            _buildTab(1, _filterMovies(_comingSoonLoad.data ?? const [])),
           ],
         ),
-      ),
-      // The filter row sits under the tabs, outside the scrolling grid, so
-      // it is pinned and visible in every state.
-      body: Column(
-        children: [
-          // Chips would show defaults until the saved choices arrive.
-          if (_preferencesLoaded) _buildFilterRow(),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _buildTab(
-                  0,
-                  _filterMovies(
-                    _nowShowingLoad.data ?? const [],
-                    applyDateFilter: true,
-                  ),
-                ),
-                _buildTab(1, _filterMovies(_comingSoonLoad.data ?? const [])),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -660,7 +733,7 @@ class _MovieListScreenState extends State<MovieListScreen>
     if (load.data == null) {
       if (load.error != null && !load.loading) {
         return _TabError(
-          label: tab == 0 ? 'Now Showing' : 'Coming Soon',
+          label: tab == 0 ? context.l10n.nowShowing : context.l10n.comingSoon,
           onRetry: () => _loadTab(tab),
         );
       }
@@ -680,8 +753,8 @@ class _MovieListScreenState extends State<MovieListScreen>
     });
   }
 
-  /// Date selector with the late-show time filter beside it (Now Showing
-  /// only; inert on Coming Soon), and the active-cinema chip.
+  /// Single filter row: pinned Cinemas control, then the date selector (Now
+  /// Showing only; inert on Coming Soon).
   Widget _buildFilterRow() {
     return Builder(
       builder: (context) {
@@ -695,112 +768,95 @@ class _MovieListScreenState extends State<MovieListScreen>
           _savePreferences();
         }
 
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+        // One pinned row: the Cinemas control stays at the left edge while the
+        // active-cinema chip and the dates scroll beside it.
+        final count = _selectedCinemas.length;
+        final names = _selectedCinemas.toList()..sort();
+        return Row(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    child: Row(
-                      children: [
-                        ChoiceChip(
-                          label: const Text('All dates'),
-                          selected: _allDates,
-                          onSelected: onNowShowing
-                              ? (_) => choose(all: true)
-                              : null,
-                        ),
-                        for (final d in days) ...[
-                          const SizedBox(width: 6),
-                          ChoiceChip(
-                            label: Text(dayLabel(d, _now)),
-                            selected: !_allDates && _selectedDay == d,
-                            onSelected: onNowShowing
-                                ? (_) => choose(day: d)
-                                : null,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 0, 4),
+              child: ActionChip(
+                avatar: Badge(
+                  isLabelVisible: count > 0,
+                  label: Text('$count'),
+                  child: const Icon(Icons.theaters_outlined, size: 18),
                 ),
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    avatar: const Icon(Icons.nightlight_round, size: 18),
-                    label: Text('From $lateShowStartLabel'),
-                    tooltip:
-                        'Only shows starting at $lateShowStartLabel or later',
-                    selected: _lateShowsOnly,
-                    showCheckmark: false,
-                    onSelected: onNowShowing
-                        ? (value) {
-                            setState(() => _lateShowsOnly = value);
-                            _savePreferences();
-                          }
-                        : null,
-                  ),
-                ),
-              ],
+                label: Text(context.l10n.cinemas),
+                tooltip: context.l10n.chooseCinemas,
+                onPressed: _knownCinemas.isEmpty ? null : _showCinemasSheet,
+              ),
             ),
-            _buildCinemasRow(),
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Row(
+                  children: [
+                    if (count > 0) ...[
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 220),
+                        child: InputChip(
+                          label: Text(
+                            context.l10n.cinemaFilterChip(
+                              count,
+                              names.join(', '),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          deleteButtonTooltipMessage:
+                              context.l10n.clearCinemaFilter,
+                          onDeleted: () {
+                            setState(_selectedCinemas.clear);
+                            _savePreferences();
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    ChoiceChip(
+                      label: Text(context.l10n.allDates),
+                      selected: _allDates,
+                      onSelected: onNowShowing
+                          ? (_) => choose(all: true)
+                          : null,
+                    ),
+                    for (final d in days) ...[
+                      const SizedBox(width: 6),
+                      ChoiceChip(
+                        label: Text(dayLabel(d, _now)),
+                        selected: !_allDates && _selectedDay == d,
+                        onSelected: onNowShowing ? (_) => choose(day: d) : null,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
           ],
         );
       },
     );
   }
 
-  /// The labelled Cinemas control (badge = active count) and, when a filter
-  /// is on, a chip naming the cinemas that clears it in one tap. Both sit in
-  /// the pinned header, so they stay put while the grid scrolls.
-  Widget _buildCinemasRow() {
-    final count = _selectedCinemas.length;
-    final names = _selectedCinemas.toList()..sort();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-      child: Row(
-        children: [
-          ActionChip(
-            avatar: Badge(
-              isLabelVisible: count > 0,
-              label: Text('$count'),
-              child: const Icon(Icons.theaters_outlined, size: 18),
-            ),
-            label: const Text('Cinemas'),
-            tooltip: 'Choose cinemas',
-            onPressed: _knownCinemas.isEmpty ? null : _showCinemasSheet,
-          ),
-          if (count > 0) ...[
-            const SizedBox(width: 8),
-            Flexible(
-              child: InputChip(
-                label: Text(
-                  '$count ${count == 1 ? 'cinema' : 'cinemas'}: '
-                  '${names.join(', ')}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                deleteButtonTooltipMessage: 'Clear cinema filter',
-                onDeleted: () {
-                  setState(_selectedCinemas.clear);
-                  _savePreferences();
-                },
-              ),
-            ),
-          ],
-        ],
-      ),
+  /// "Questa sera all'Anteo": tonight's shows from 21:30 at Anteo, above the
+  /// grid on Now Showing. It follows the search and the cinema filter (a
+  /// selection without Anteo hides it) but not the date: it is always tonight.
+  List<TonightAtAnteo> get _tonight {
+    if (_selectedCinemas.isNotEmpty &&
+        !_selectedCinemas.contains(anteoCinemaName)) {
+      return const [];
+    }
+    final films = _filterMovies(
+      _nowShowingLoad.data ?? const [],
+      stages: {_Stage.search},
     );
+    return tonightAtAnteo(films, now: _now);
   }
 
   Widget _buildMovieGrid(List<MovieAvailability> movies, String key) {
+    final tonight = key == 'nowShowing' ? _tonight : const <TonightAtAnteo>[];
     if (movies.isEmpty) {
       final tab = key == 'nowShowing' ? 0 : 1;
       final state = _emptyState(tab);
@@ -808,13 +864,15 @@ class _MovieListScreenState extends State<MovieListScreen>
         key: PageStorageKey(key),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
+          if (tonight.isNotEmpty) _buildTonightSection(tonight),
+          if (tonight.isNotEmpty) _buildAllFilmsHeading(),
           _EmptyState(
             message: state.message,
             icon: state.icon,
             actionLabel: state.clearsSearch
-                ? 'Clear Search'
+                ? context.l10n.clearSearch
                 : state.clearsFilters
-                ? 'Clear filters'
+                ? context.l10n.clearFilters
                 : null,
             onAction: state.clearsSearch
                 ? _closeSearch
@@ -826,65 +884,154 @@ class _MovieListScreenState extends State<MovieListScreen>
 
     return ScrollConfiguration(
       behavior: NoScrollbarBehavior(),
-      child: GridView.builder(
+      child: CustomScrollView(
         key: PageStorageKey(key),
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(8.0),
-        gridDelegate: PosterCard.gridDelegateOf(context),
-        itemCount: movies.length,
-        itemBuilder: (context, index) {
-          final movieAvail = movies[index];
-          final movie = movieAvail.movie;
+        slivers: [
+          if (tonight.isNotEmpty)
+            SliverToBoxAdapter(child: _buildTonightSection(tonight)),
+          if (tonight.isNotEmpty)
+            SliverToBoxAdapter(child: _buildAllFilmsHeading()),
+          SliverPadding(
+            padding: const EdgeInsets.only(top: 8.0),
+            sliver: FilmStripSliver(
+              itemCount: movies.length,
+              itemBuilder: (context, index) {
+                final movieAvail = movies[index];
+                final movie = movieAvail.movie;
 
-          final heroScope = '$key-$index';
-          final card = cardSubtitle(
-            movieAvail,
-            now: _now,
-            selectedCinemas: _selectedCinemas,
-            day: _selectedDay,
-            allDates: _allDates,
-            lateOnly: _lateShowsOnly,
-            timed: key == 'nowShowing',
-          );
-          return PosterCard(
-            movie: movie,
-            heroScope: heroScope,
-            subtitle: card.cinemas,
-            detail: card.times,
-            semanticLabel: card.semanticsLabel(movie.title),
-            topRight: movie.specialEvent != null
-                ? EventBadge(movie.specialEvent!)
-                : null,
-            topLeft: FavoriteHeart(
-              isFavorite: _favoriteMovieTitles.contains(movie.title),
-              onTap: () => _toggleFavorite(movieAvail),
-            ),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  // With the late-show filter on, the detail screen lists
-                  // only late showtimes. The card keeps the full data so a
-                  // favorite is saved with every showtime.
-                  builder: (context) => CinemaAvailabilityScreen(
-                    heroScope: heroScope,
-                    movieAvailability: key == 'nowShowing' && _lateShowsOnly
-                        ? movieAvail.onlyLateShows()
-                        : movieAvail,
-                    favoriteSource: movieAvail,
+                final heroScope = '$key-$index';
+                final card = cardSubtitle(
+                  movieAvail,
+                  now: _now,
+                  selectedCinemas: _selectedCinemas,
+                  day: _selectedDay,
+                  allDates: _allDates,
+                  timed: key == 'nowShowing',
+                );
+                return PosterCard(
+                  movie: movie,
+                  heroScope: heroScope,
+                  detail: card.times,
+                  semanticLabel: card.semanticsLabel(movie.title, context.l10n),
+                  topRight: movie.specialEvent != null
+                      ? EventBadge(movie.specialEvent!)
+                      : null,
+                  topLeft: FavoriteHeart(
+                    isFavorite: _favoriteMovieTitles.contains(movie.title),
+                    onTap: () => _toggleFavorite(movieAvail),
                   ),
-                ),
-              ).then((_) => _loadFavorites());
-            },
-          );
-        },
+                  onTap: () => _openMovie(movieAvail, heroScope),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
+
+  void _openMovie(MovieAvailability movieAvail, String heroScope) {
+    Navigator.push(
+      context,
+      detailsRoute(
+        (context) => CinemaAvailabilityScreen(
+          heroScope: heroScope,
+          movieAvailability: movieAvail,
+        ),
+      ),
+    ).then((_) => _loadFavorites());
+  }
+
+  /// A heading and a row of posters, each with its late times tonight.
+  Widget _buildTonightSection(List<TonightAtAnteo> films) {
+    final theme = Theme.of(context);
+    const tileWidth = 132.0;
+    final delegate =
+        PosterCard.gridDelegateOf(context, subtitleLines: 1)
+            as PosterGridDelegate;
+    final tileHeight =
+        tileWidth / PosterCard.posterAspectRatio + delegate.textBlockHeight;
+    final lamp = MarqueeBand.lampColor(context);
+    return MarqueeBand(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      context.l10n.tonightAtAnteo,
+                      key: tonightHeaderKey,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.6,
+                        color: lamp,
+                      ),
+                    ),
+                  ),
+                ),
+                if (films.first.times.isNotEmpty)
+                  Text(
+                    context.l10n.tonightNext(films.first.times.first),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: FilmStock.inkMuted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          SizedBox(
+            height: tileHeight + 8,
+            child: ListView.separated(
+              key: tonightListKey,
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+              itemCount: films.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (context, i) {
+                final film = films[i];
+                final movie = film.availability.movie;
+                final heroScope = 'tonight-$i';
+                return SizedBox(
+                  width: tileWidth,
+                  child: PosterCard(
+                    movie: movie,
+                    heroScope: heroScope,
+                    detail: film.times.join(' · '),
+                    detailColor: lamp,
+                    semanticLabel: context.l10n.tonightSemantics(
+                      movie.title,
+                      film.times.join(', '),
+                    ),
+                    onTap: () => _openMovie(film.availability, heroScope),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Divider that sets the full grid apart from the tonight band above it.
+  Widget _buildAllFilmsHeading() => const Divider(height: 1);
 }
 
+/// Keys for the "Questa sera all'Anteo" section, so tests can find it.
+const tonightHeaderKey = ValueKey('tonight-header');
+const tonightListKey = ValueKey('tonight-list');
+
 /// What narrowed the films down, in the order the filters are switched on.
-enum _Stage { cinema, date, late, search }
+enum _Stage { cinema, date, search }
 
 /// An empty tab: what produced no films and, when something the user set is
 /// to blame, one tap to undo it.
@@ -956,7 +1103,7 @@ class _PosterSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme.surfaceContainerHighest;
     return Semantics(
-      label: 'Loading films',
+      label: context.l10n.loadingFilms,
       child: ExcludeSemantics(
         child: GridView.builder(
           padding: const EdgeInsets.all(8.0),
@@ -992,14 +1139,14 @@ class _TabError extends StatelessWidget {
             Icon(Icons.cloud_off, size: 40, color: scheme.onSurfaceVariant),
             const SizedBox(height: 16),
             Text(
-              "Couldn't load $label. Check your connection and try again.",
+              context.l10n.couldntLoadTab(label),
               textAlign: TextAlign.center,
               style: Theme.of(
                 context,
               ).textTheme.bodyLarge?.copyWith(color: scheme.onSurface),
             ),
             const SizedBox(height: 16),
-            FilledButton(onPressed: onRetry, child: const Text('Retry')),
+            FilledButton(onPressed: onRetry, child: Text(context.l10n.retry)),
           ],
         ),
       ),

@@ -24,16 +24,51 @@ Future<void> pumpHeader(
 final longPlot = List.filled(60, 'plot').join(' ');
 
 void main() {
-  testWidgets('header does not repeat the title (app bar owns it)', (
-    tester,
-  ) async {
+  testWidgets('the frame owns the title, as a heading', (tester) async {
+    final handle = tester.ensureSemantics();
     await pumpHeader(tester, Movie(title: 'Dune'));
-    expect(find.text('Dune'), findsNothing);
+    expect(find.text('Dune'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.text('Dune')).flagsCollection.isHeader,
+      isTrue,
+    );
+    handle.dispose();
   });
 
-  testWidgets('poster is about 96px wide', (tester) async {
+  testWidgets('poster takes about 38% of the frame, within 112-200px', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await pumpHeader(tester, Movie(title: 'Dune'));
-    expect(tester.getSize(find.byKey(MovieDetailsHeader.posterKey)).width, 96);
+    final w = tester.getSize(find.byKey(MovieDetailsHeader.posterKey)).width;
+    expect(w, closeTo((360 - 44) * 0.38, 0.5));
+    tester.view.physicalSize = const Size(2000, 800);
+    await tester.pump();
+    expect(tester.getSize(find.byKey(MovieDetailsHeader.posterKey)).width, 200);
+  });
+
+  testWidgets('heart and Letterboxd show in the frame when wired', (
+    tester,
+  ) async {
+    var hearts = 0, opens = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: MovieDetailsHeader(
+              movie: Movie(title: 'Dune'),
+              onToggleFavorite: () => hearts++,
+              onOpenLetterboxd: () => opens++,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(FavoriteHeart));
+    await tester.tap(find.byTooltip('View on Letterboxd'));
+    expect([hearts, opens], [1, 1]);
   });
 
   testWidgets('header has no Letterboxd control', (tester) async {

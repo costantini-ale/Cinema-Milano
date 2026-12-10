@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
+
 /// A single showtime. With [onBook] set, tap books directly and long-press
 /// opens a sheet with Book and Add to calendar. A chip without [onBook] looks
 /// flat and disabled; tap and long-press both open the sheet, which says
@@ -34,7 +36,7 @@ class ShowtimeChip extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Text(
-                    'No booking link',
+                    sheetContext.l10n.noBookingLink,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -46,7 +48,7 @@ class ShowtimeChip extends StatelessWidget {
                   iconColor: theme.colorScheme.primary,
                   textColor: theme.colorScheme.primary,
                   leading: const Icon(Icons.open_in_new),
-                  title: const Text('Book'),
+                  title: Text(sheetContext.l10n.book),
                   onTap: () {
                     Navigator.pop(sheetContext);
                     onBook!();
@@ -55,7 +57,7 @@ class ShowtimeChip extends StatelessWidget {
               ListTile(
                 minTileHeight: 48,
                 leading: const Icon(Icons.event),
-                title: const Text('Add to calendar'),
+                title: Text(sheetContext.l10n.addToCalendar),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   onAddToCalendar();
@@ -80,10 +82,12 @@ class ShowtimeChip extends StatelessWidget {
         container: true,
         button: true,
         excludeSemantics: true,
-        label: disabled ? '$time, no booking link' : '$time, bookable',
+        label: disabled
+            ? context.l10n.chipNoBooking(time)
+            : context.l10n.chipBookable(time),
         hint: disabled
-            ? 'Opens options'
-            : 'Double tap to book. Long press for more options',
+            ? context.l10n.chipHintOptions
+            : context.l10n.chipHintBook,
         onTap: onTap,
         onLongPress: onLongPress,
         child: InkWell(

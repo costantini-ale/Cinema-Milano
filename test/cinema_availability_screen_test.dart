@@ -1,6 +1,7 @@
 import 'dart:ui' show Tristate;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:app/widgets/movie_details_header.dart';
 
 import 'package:app/models/movie.dart';
 import 'package:app/screens/cinema_availability_screen.dart';
@@ -149,6 +150,8 @@ Future<void> pumpDetails(WidgetTester tester, Movie movie) {
   );
 }
 
+final longPlot = List.filled(80, 'plot').join(' ');
+
 void main() {
   dateViewTests();
   testWidgets('shows View on Letterboxd when the movie has a TMDB id', (
@@ -158,11 +161,76 @@ void main() {
     expect(find.byTooltip('View on Letterboxd'), findsOneWidget);
     expect(
       find.descendant(
-        of: find.byType(AppBar),
+        of: find.byType(MovieDetailsHeader),
         matching: find.byTooltip('View on Letterboxd'),
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('scrolled past the frame, the app bar takes over title and '
+      'actions', (tester) async {
+    tester.view.physicalSize = const Size(360, 500);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CinemaAvailabilityScreen(
+          now: DateTime(2026, 3, 10, 15, 0),
+          movieAvailability: MovieAvailability(
+            movie: Movie(title: 'Dune', plot: longPlot, tmdbId: 1),
+            cinemas: [
+              for (var i = 0; i < 6; i++)
+                CinemaAvailability(
+                  cinemaName: 'Cinema $i',
+                  date: '10/03/2026',
+                  showtimes: [ShowTime(time: '21:00')],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    Finder inBar(Finder f) =>
+        find.descendant(of: find.byType(AppBar), matching: f);
+    expect(inBar(find.text('Dune')), findsNothing);
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -300),
+    );
+    await tester.pumpAndSettle();
+    expect(inBar(find.text('Dune')), findsOneWidget);
+    expect(inBar(find.byTooltip('View on Letterboxd')), findsOneWidget);
+    expect(inBar(find.bySemanticsLabel('Add to favorites')), findsOneWidget);
+  });
+
+  testWidgets('showtimes header names the next show', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CinemaAvailabilityScreen(
+          now: DateTime(2026, 3, 10, 15, 0),
+          movieAvailability: MovieAvailability(
+            movie: Movie(title: 'Dune'),
+            cinemas: [
+              CinemaAvailability(
+                cinemaName: 'Mexico',
+                date: '10/03/2026',
+                showtimes: [
+                  ShowTime(time: '14:00'),
+                  ShowTime(time: '21:00'),
+                ],
+              ),
+              CinemaAvailability(
+                cinemaName: 'Anteo',
+                date: '11/03/2026',
+                showtimes: [ShowTime(time: '10:00')],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Next: Today 21:00 · Mexico'), findsOneWidget);
   });
 
   testWidgets('Letterboxd action is labelled and launches the link', (

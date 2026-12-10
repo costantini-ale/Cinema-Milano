@@ -150,10 +150,17 @@ void main() {
       ),
     );
     final before = tester.getTopLeft(_chip());
-    await tester.drag(find.byType(GridView).first, const Offset(0, -600));
+    await tester.drag(
+      find.byType(CustomScrollView).first,
+      const Offset(0, -600),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Film 0'), findsNothing);
-    expect(tester.getTopLeft(_chip()), before);
+    // Only the collapsed tabs' height is gone; the chip itself stays on screen.
+    final after = tester.getTopLeft(_chip());
+    expect(after.dx, before.dx);
+    expect(after.dy, lessThanOrEqualTo(before.dy));
+    expect(find.byType(InputChip).hitTestable(), findsOneWidget);
   });
 
   // Story 19.

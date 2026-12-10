@@ -167,7 +167,7 @@ void main() {
 
       expect(source.currentCalls, 2);
       expect(find.byKey(_skeleton), findsNothing);
-      expect(find.byType(GridView), findsOneWidget);
+      expect(find.byType(CustomScrollView), findsOneWidget);
       expect(offset(), before);
 
       gate.complete();

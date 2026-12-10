@@ -39,7 +39,7 @@ lib/
 │   ├── movie_source.dart            # MovieSource interface (ApiService implements it; fakes in tests)
 │   ├── card_subtitle.dart           # Poster card subtitle + upcomingShowings(), the one predicate behind both grid filtering and subtitle
 │   ├── favorites_store.dart         # FavoritesStore interface (FavoritesService implements it)
-│   ├── filter_preferences_store.dart # Cinema/late-show/date/All-dates filter choices, persisted via SharedPreferences
+│   ├── filter_preferences_store.dart # Cinema/date/All-dates filter choices, persisted via SharedPreferences
 │   ├── theme_service.dart           # ChangeNotifier theme state (persisted via SharedPreferences)
 │   ├── favorites_service.dart       # Favorites list (SharedPreferences, JSON)
 │   ├── background_service.dart      # Workmanager task: checks favorites for new showtimes every 2h
@@ -54,11 +54,15 @@ lib/
 
 ### Data flow
 
-`ApiService` fetches `MovieAvailability` objects from the REST backend. The main screen keeps a per-tab load state (`_TabLoad`: data, error, loading) so one tab can fail or refresh without affecting the other, and holds the grid behind a skeleton until the saved filters load; `FavoritesService` persists a subset to SharedPreferences. Filter choices (cinemas, late shows, date, All dates) persist via `FilterPreferencesStore`; late-show times derive from `lateShowStartMinutes` in `models/movie.dart`. `BackgroundService` re-fetches favorite movies in a Workmanager isolate, diffs showtimes, and fires local notifications for anything new.
+`ApiService` fetches `MovieAvailability` objects from the REST backend. The main screen keeps a per-tab load state (`_TabLoad`: data, error, loading) so one tab can fail or refresh without affecting the other, and holds the grid behind a skeleton until the saved filters load; `FavoritesService` persists a subset to SharedPreferences. Filter choices (cinemas, date, All dates) persist via `FilterPreferencesStore`. Now Showing opens with a "Questa sera all'Anteo" row (`services/tonight_at_anteo.dart`): today's not-yet-started shows from `lateShowStartMinutes` (`models/movie.dart`) at Anteo Palazzo del Cinema. `BackgroundService` re-fetches favorite movies in a Workmanager isolate, diffs showtimes, and fires local notifications for anything new.
 
 ### State management
 
 No external state management library. UI state lives in `StatefulWidget`+`setState`. Theme is a `ChangeNotifier` consumed via `ListenableBuilder`. Background work uses Workmanager's callback dispatcher (top-level function required by the plugin).
+
+### Localization
+
+English and Italian via `flutter gen-l10n` (`l10n.yaml`, `lib/l10n/app_en.arb` is the template, `app_it.arb` the translation; generated Dart is checked in). Widgets use `context.l10n`; code without a BuildContext (card subtitle, `dayLabel`, background notifications) uses `currentL10n()`, which follows `Intl.defaultLocale`. `LocaleController` (`services/locale_service.dart`) persists the Settings choice (System / English / Italiano) and `main.dart` keeps `Intl.defaultLocale` in sync. Multi-placeholder ARB messages need explicit `@key` placeholder metadata or gen-l10n sorts the arguments alphabetically. Add every string to both ARB files (a test checks key parity).
 
 ### Themes
 

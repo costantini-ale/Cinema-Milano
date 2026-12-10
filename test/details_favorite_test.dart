@@ -39,7 +39,7 @@ void main() {
   Finder add() => find.bySemanticsLabel('Add to favorites');
   Finder remove() => find.bySemanticsLabel('Remove from favorites');
 
-  testWidgets('app bar heart toggles and flips its label', (tester) async {
+  testWidgets('frame heart toggles and flips its label', (tester) async {
     await _pump(tester, withShowtimes: true);
     expect(add(), findsOneWidget);
     await tester.tap(add());

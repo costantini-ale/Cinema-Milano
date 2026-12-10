@@ -85,7 +85,7 @@ components:
 
 **Creative North Star: "The Late Show Marquee"**
 
-CineMilano is a stock Material 3 app by day and a lit marquee by night. Light and Dark themes are deliberately plain: Flutter's default M3 scheme derived from a blue swatch (`#2196F3`), Roboto, standard cards, chips and tab bar. They get out of the way of posters and times. The Neon theme is the one place the app has a voice: a near-black void (`#050505`) lit by hot pink, electric yellow and cyan, with a Courier app bar.
+CineMilano is a stock Material 3 app by day and a lit marquee by night. Light is deliberately plain: Flutter's default M3 scheme from a blue swatch (`#2196F3`). Dark is an auditorium after the lights go down: a neutral charcoal surface ladder (`#000000` base up to `#303030`, cards outlined with `#3A3A3A`), projector-silver primary (`#E6E3DC`) and ticket-gold secondary (`#F2C46D`), defined in `AppThemes.dark()`. They get out of the way of posters and times. The Neon theme is the one place the app has a voice: a near-black void (`#050505`) lit by hot pink, electric yellow and cyan, with a Courier app bar.
 
 The system is compact and schedule-first. Content is a two-column poster grid and rows of time chips; the interface is made of small type (10–20px), tight 8/16px spacing and thin chrome. Neon's expressiveness lives entirely in theme overrides (borders, glow, tracking), not in bespoke widgets, so every screen stays legible under all four theme modes.
 
@@ -103,7 +103,7 @@ A neutral Material shell with a three-neon accent set reserved for the Neon them
 
 ### Primary
 - **Neon Pink** (#FF6EC7): Neon theme primary: app bar title and foreground, elevated button text and 2px border, headlines.
-- **Material Blue** (#2196F3): Light/Dark primary via the blue swatch; also the literal link-blue on the cinema screen action.
+- **Material Blue** (#2196F3): Light primary via the blue swatch; also the literal link-blue on the cinema screen action.
 
 ### Secondary
 - **Electric Yellow** (#FFFF33): Neon secondary: icons (26px), medium headlines.

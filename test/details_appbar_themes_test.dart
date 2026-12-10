@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app/models/movie.dart';
 import 'package:app/screens/cinema_availability_screen.dart';
 import 'package:app/theme/app_theme.dart';
+import 'package:app/widgets/film_frame.dart';
+import 'package:app/widgets/movie_details_header.dart';
 
 Future<void> _pump(WidgetTester tester, ThemeData theme) async {
   tester.view.physicalSize = const Size(360, 800);
@@ -45,27 +47,30 @@ void main() {
   };
 
   for (final e in themes.entries) {
-    testWidgets('${e.key}: app bar heart uses colorScheme roles', (
-      tester,
-    ) async {
-      await _pump(tester, e.value);
-      expect(tester.takeException(), isNull);
-      final scheme = Theme.of(
-        tester.element(find.byType(CinemaAvailabilityScreen)),
-      ).colorScheme;
-      Finder heart(IconData i) =>
-          find.descendant(of: find.byType(AppBar), matching: find.byIcon(i));
+    testWidgets(
+      '${e.key}: frame heart: stock ink when saved-off, error when on',
+      (tester) async {
+        await _pump(tester, e.value);
+        expect(tester.takeException(), isNull);
+        final scheme = Theme.of(
+          tester.element(find.byType(CinemaAvailabilityScreen)),
+        ).colorScheme;
+        Finder heart(IconData i) => find.descendant(
+          of: find.byType(MovieDetailsHeader),
+          matching: find.byIcon(i),
+        );
 
-      expect(
-        tester.widget<Icon>(heart(Icons.favorite_border)).color,
-        scheme.onSurface,
-      );
-      await tester.tap(find.bySemanticsLabel('Add to favorites'));
-      await tester.pumpAndSettle();
-      expect(tester.widget<Icon>(heart(Icons.favorite)).color, scheme.error);
-      expect(find.bySemanticsLabel('Remove from favorites'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        expect(
+          tester.widget<Icon>(heart(Icons.favorite_border)).color,
+          FilmStock.ink,
+        );
+        await tester.tap(find.bySemanticsLabel('Add to favorites'));
+        await tester.pumpAndSettle();
+        expect(tester.widget<Icon>(heart(Icons.favorite)).color, scheme.error);
+        expect(find.bySemanticsLabel('Remove from favorites'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 
   test('Letterboxd decal: Neon app bar is near-black, so `neg` is used', () {

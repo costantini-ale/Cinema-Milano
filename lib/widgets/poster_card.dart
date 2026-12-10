@@ -1,9 +1,12 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'details_route.dart';
 import 'package:flutter/rendering.dart';
 
+import '../l10n/l10n.dart';
 import '../models/movie.dart';
 import '../theme/app_theme.dart';
+import 'details_route.dart';
 
 /// Hero tag shared by the grid poster and the details header. [scope] must be
 /// unique per tile on screen (e.g. list key + index) so duplicate titles never
@@ -11,8 +14,8 @@ import '../theme/app_theme.dart';
 Object posterHeroTag(Movie movie, [String scope = '']) =>
     'poster-$scope-${movie.title}';
 
-/// Poster tile used in the movie and favorites grids: poster on top, title
-/// (and optional subtitle) below, with slots for overlays in the top corners.
+/// Poster tile used in the movie and favorites grids: the poster with title
+/// (and optional subtitle and times) overlaid at the bottom, with slots for overlays in the top corners.
 class PosterCard extends StatelessWidget {
   const PosterCard({
     super.key,
@@ -24,6 +27,7 @@ class PosterCard extends StatelessWidget {
     this.topLeft,
     this.topRight,
     this.heroScope = '',
+    this.detailColor,
   });
 
   final Movie movie;
@@ -48,6 +52,9 @@ class PosterCard extends StatelessWidget {
   /// Makes the poster's Hero tag unique per tile; see [posterHeroTag].
   final String heroScope;
 
+  /// Color of the [detail] line; white by default.
+  final Color? detailColor;
+
   /// Keys for the tile's parts, so tests can find them.
   static const posterAreaKey = ValueKey('poster-area');
   static const placeholderKey = ValueKey('poster-placeholder');
@@ -59,27 +66,13 @@ class PosterCard extends StatelessWidget {
   static const posterAspectRatio = 2 / 3;
 
   /// Grid delegate shared by every poster grid: tiles up to ~180dp wide, so
-  /// tablets get more columns, with room under the poster for the title and
-  /// [subtitleLines] of secondary text at the current text scale.
+  /// tablets get more columns. The title and secondary text sit over the
+  /// poster, so a tile is exactly one 2:3 poster. [subtitleLines] is kept for
+  /// callers and no longer changes the tile height.
   static SliverGridDelegate gridDelegateOf(
     BuildContext context, {
     int subtitleLines = 2,
-  }) {
-    final theme = Theme.of(context).textTheme;
-    final scaler = MediaQuery.textScalerOf(context);
-    double line(TextStyle? style, double fallback) {
-      final size = style?.fontSize ?? fallback;
-      return scaler.scale(size) * (style?.height ?? 1.4);
-    }
-
-    final textBlock =
-        _textPadding * 2 +
-        line(theme.titleSmall, 14) * _titleLines +
-        (subtitleLines > 0
-            ? _textGap + line(theme.bodySmall, 12) * subtitleLines
-            : 0);
-    return PosterGridDelegate(textBlockHeight: textBlock.ceilToDouble());
-  }
+  }) => const PosterGridDelegate(textBlockHeight: 0);
 
   static const _textPadding = 8.0;
   static const _textGap = 4.0;
@@ -89,48 +82,48 @@ class PosterCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       clipBehavior: Clip.antiAlias,
+      margin: EdgeInsets.zero,
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: InkWell(
         onTap: onTap,
         excludeFromSemantics: true,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AspectRatio(
-              key: posterAreaKey,
-              aspectRatio: posterAspectRatio,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ExcludeSemantics(
-                    child: Hero(
-                      tag: posterHeroTag(movie, heroScope),
-                      child: _poster(context),
-                    ),
-                  ),
-                  // One merged node for the tile; the overlays (favorite
-                  // heart) stay separate controls.
-                  Positioned.fill(
-                    child: Semantics(
-                      container: true,
-                      button: true,
-                      label: semanticLabel ?? movie.title,
-                      onTap: onTap,
-                    ),
-                  ),
-                  if (topRight != null)
-                    Positioned(top: 8, right: 8, child: topRight!),
-                  if (topLeft != null)
-                    Positioned(top: 8, left: 8, child: topLeft!),
-                ],
+        child: AspectRatio(
+          key: posterAreaKey,
+          aspectRatio: posterAspectRatio,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ExcludeSemantics(
+                child: Hero(
+                  tag: posterHeroTag(movie, heroScope),
+                  createRectTween: evenPosterRectTween,
+                  child: _poster(context),
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(_textPadding),
-              child: ExcludeSemantics(child: _textBlock(context)),
-            ),
-          ],
+              // One merged node for the tile; the overlays (favorite
+              // heart) stay separate controls.
+              Positioned.fill(
+                child: Semantics(
+                  container: true,
+                  button: true,
+                  label: semanticLabel ?? movie.title,
+                  onTap: onTap,
+                ),
+              ),
+              if (topRight != null)
+                Positioned(top: 8, right: 8, child: topRight!),
+              if (topLeft != null) Positioned(top: 8, left: 8, child: topLeft!),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: IgnorePointer(
+                  child: ExcludeSemantics(child: _textOverlay(context)),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -138,9 +131,33 @@ class PosterCard extends StatelessWidget {
 
   /// Title plus optional secondary line. Kept separate so richer subtitles
   /// (e.g. filter-aware cinemas and times) only change what is passed in.
-  Widget _textBlock(BuildContext context) {
+  Widget _textOverlay(BuildContext context) {
     final theme = Theme.of(context);
+    // Dark scrim so white text stays readable over any poster, light or dark.
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x00000000), Color(0xB3000000), Color(0xEB000000)],
+          stops: [0, 0.45, 1],
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          _textPadding,
+          _textPadding * 3,
+          _textPadding,
+          _textPadding,
+        ),
+        child: _textBlock(theme),
+      ),
+    );
+  }
+
+  Widget _textBlock(ThemeData theme) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
@@ -149,6 +166,7 @@ class PosterCard extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleSmall?.copyWith(
             fontWeight: FontWeight.bold,
+            color: Colors.white,
           ),
         ),
         if (subtitle != null) ...[
@@ -159,7 +177,7 @@ class PosterCard extends StatelessWidget {
             maxLines: detail == null ? 2 : 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+              color: Colors.white.withValues(alpha: 0.82),
             ),
           ),
         ],
@@ -171,7 +189,7 @@ class PosterCard extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurface,
+              color: detailColor ?? Colors.white,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -298,17 +316,24 @@ class FavoriteHeart extends StatelessWidget {
     required this.isFavorite,
     required this.onTap,
     this.onScrim = true,
+    this.inkColor,
   });
 
   final bool isFavorite;
   final VoidCallback onTap;
   final bool onScrim;
 
+  /// Outline-heart color when it sits on a fixed surface (film stock) rather
+  /// than the themed one. Defaults to `onSurface`.
+  final Color? inkColor;
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
       container: true,
-      label: isFavorite ? 'Remove from favorites' : 'Add to favorites',
+      label: isFavorite
+          ? context.l10n.removeFromFavorites
+          : context.l10n.addToFavorites,
       button: true,
       excludeSemantics: true,
       onTap: onTap,
@@ -341,7 +366,7 @@ class FavoriteHeart extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Icon(
       isFavorite ? Icons.favorite : Icons.favorite_border,
-      color: isFavorite ? scheme.error : scheme.onSurface,
+      color: isFavorite ? scheme.error : (inkColor ?? scheme.onSurface),
       size: 24,
     );
   }

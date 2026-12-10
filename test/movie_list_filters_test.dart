@@ -30,7 +30,6 @@ FakeMovieSource _source() => FakeMovieSource(
 );
 
 Finder _chip(String label) => find.widgetWithText(ChoiceChip, label);
-Finder _late() => find.widgetWithText(FilterChip, 'From 21:30');
 
 bool _selected(WidgetTester t, String label) =>
     t.widget<ChoiceChip>(_chip(label)).selected;
@@ -79,16 +78,13 @@ void main() {
     await tester.ensureVisible(_chip('Tomorrow'));
     await tester.tap(_chip('Tomorrow'));
     await tester.pumpAndSettle();
-    await tester.tap(_late());
-    await tester.pumpAndSettle();
 
     await tester.pumpWidget(const SizedBox());
     await pumpMovieList(tester, source: _source(), preferences: prefs);
 
     expect(_selected(tester, 'Tomorrow'), isTrue);
-    expect(tester.widget<FilterChip>(_late()).selected, isTrue);
-    expect(find.text('Alien'), findsOneWidget); // 23:00 tomorrow
-    expect(find.text('Heat'), findsNothing); // 20:00 is not late
+    expect(find.text('Heat'), findsOneWidget); // 20:00 tomorrow
+    expect(find.text('Dune'), findsNothing); // today only
   });
 
   // Story 18.
@@ -118,9 +114,7 @@ void main() {
   });
 
   // Story 27.
-  testWidgets('date and late-show controls are inert on Coming Soon', (
-    tester,
-  ) async {
+  testWidgets('date controls are inert on Coming Soon', (tester) async {
     final prefs = FakeFilterPreferencesStore();
     await pumpMovieList(tester, source: _source(), preferences: prefs);
     await tester.tap(find.text('Coming Soon'));
@@ -128,7 +122,6 @@ void main() {
 
     expect(find.text('Tenet'), findsOneWidget);
     expect(tester.widget<ChoiceChip>(_chip('Tomorrow')).onSelected, isNull);
-    expect(tester.widget<FilterChip>(_late()).onSelected, isNull);
     await tester.tap(_chip('Tomorrow'), warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(prefs.stored.selectedDate, isNull);
@@ -153,9 +146,13 @@ void main() {
     ];
     await pumpMovieList(tester, source: FakeMovieSource(current: many));
     final before = tester.getRect(_chip('Today'));
-    await tester.drag(find.byType(GridView), const Offset(0, -600));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
     await tester.pumpAndSettle();
-    expect(tester.getRect(_chip('Today')), before);
+    // The tabs above collapse; the filter row stays pinned and tappable.
+    final after = tester.getRect(_chip('Today'));
+    expect(after.left, before.left);
+    expect(after.top, lessThanOrEqualTo(before.top));
+    expect(_chip('Today').hitTestable(), findsOneWidget);
   });
 
   // Story 50.
@@ -207,7 +204,7 @@ void main() {
         hasSelectedState: true,
       ),
     );
-    for (final f in [_chip('Today'), _chip('All dates'), _late()]) {
+    for (final f in [_chip('Today'), _chip('All dates')]) {
       expect(tester.getSize(f).height, greaterThanOrEqualTo(48));
     }
     handle.dispose();
@@ -229,15 +226,11 @@ void main() {
           theme: theme,
           textScale: scale,
           preferences: FakeFilterPreferencesStore(
-            const FilterPreferences(
-              lateShowsOnly: true,
-              selectedCinemas: {'Anteo'},
-            ),
+            const FilterPreferences(selectedCinemas: {'Anteo'}),
           ),
         );
         expect(tester.takeException(), isNull);
         expect(_selected(tester, 'Today'), isTrue);
-        expect(tester.widget<FilterChip>(_late()).selected, isTrue);
       });
     }
   }
@@ -248,7 +241,6 @@ void main() {
     test('starts with defaults', () async {
       final loaded = await SharedPreferencesFilterPreferencesStore().load();
       expect(loaded.selectedCinemas, isEmpty);
-      expect(loaded.lateShowsOnly, isFalse);
       expect(loaded.selectedDate, isNull);
       expect(loaded.allDates, isFalse);
     });
@@ -257,14 +249,12 @@ void main() {
       await SharedPreferencesFilterPreferencesStore().save(
         const FilterPreferences(
           selectedCinemas: {'Anteo', 'Mexico'},
-          lateShowsOnly: true,
           selectedDate: '2026-03-11',
           allDates: true,
         ),
       );
       final loaded = await SharedPreferencesFilterPreferencesStore().load();
       expect(loaded.selectedCinemas, {'Anteo', 'Mexico'});
-      expect(loaded.lateShowsOnly, isTrue);
       expect(loaded.selectedDate, '2026-03-11');
       expect(loaded.allDates, isTrue);
     });

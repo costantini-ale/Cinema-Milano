@@ -96,17 +96,19 @@ void main() {
     'Neon': AppThemes.neon(),
   };
   for (final entry in themes.entries) {
-    testWidgets('tile text uses theme roles with enough contrast in '
+    testWidgets('tile text is legible over the poster scrim in '
         '${entry.key}', (tester) async {
       final theme = entry.value;
       await pumpMovieList(tester, source: _source(count: 1), theme: theme);
-      final sub = tester.widget<Text>(find.byKey(PosterCard.subtitleKey));
+      final sub = tester.widget<Text>(find.byKey(PosterCard.detailKey));
       final title = tester.widget<Text>(find.text('Film 0'));
-      final bg = theme.cardTheme.color ?? theme.colorScheme.surfaceContainerLow;
-      expect(_contrast(sub.style!.color!, bg), greaterThanOrEqualTo(4.5));
-      expect(sub.style!.color, theme.colorScheme.onSurfaceVariant);
+      // Text sits over the poster on a dark scrim, whatever the theme.
+      const scrim = Color(0xFF1A1A1A);
+      final subColor = Color.alphaBlend(sub.style!.color!, scrim);
+      expect(_contrast(subColor, scrim), greaterThanOrEqualTo(4.5));
+      expect(title.style!.color, Colors.white);
       final inTree = Theme.of(
-        tester.element(find.byKey(PosterCard.subtitleKey)),
+        tester.element(find.byKey(PosterCard.detailKey)),
       );
       expect(sub.style!.fontSize, inTree.textTheme.bodySmall!.fontSize);
       expect(title.style!.fontSize, inTree.textTheme.titleSmall!.fontSize);

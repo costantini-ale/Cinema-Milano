@@ -79,13 +79,31 @@ void main() {
     });
   }
 
-  testWidgets('tabs stay visible while scrolling (story 4)', (tester) async {
+  testWidgets('tabs collapse on scroll down and return on scroll up', (
+    tester,
+  ) async {
     await pumpMovieList(tester, source: _source(count: 30));
-    final before = tester.getTopLeft(find.byType(TabBar));
-    await tester.drag(find.byType(GridView).first, const Offset(0, -600));
+    expect(
+      find.widgetWithText(Tab, 'Now Showing').hitTestable(),
+      findsOneWidget,
+    );
+    await tester.drag(
+      find.byType(CustomScrollView).first,
+      const Offset(0, -600),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Film 00'), findsNothing);
-    expect(tester.getTopLeft(find.byType(TabBar)), before);
+    expect(find.widgetWithText(Tab, 'Now Showing').hitTestable(), findsNothing);
+    // Scrolling back up brings the tabs straight back.
+    await tester.drag(
+      find.byType(CustomScrollView).first,
+      const Offset(0, 100),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.widgetWithText(Tab, 'Now Showing').hitTestable(),
+      findsOneWidget,
+    );
   });
 
   testWidgets('every app bar action has a tooltip (story 44)', (tester) async {
@@ -103,8 +121,8 @@ void main() {
     expect(find.byType(TextField), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Film 01');
     await tester.pumpAndSettle();
-    expect(find.byType(GridView), findsOneWidget);
-    expect(find.widgetWithText(GridView, 'Film 01'), findsOneWidget);
+    expect(find.byType(CustomScrollView), findsOneWidget);
+    expect(find.widgetWithText(CustomScrollView, 'Film 01'), findsOneWidget);
     expect(find.text('Film 00'), findsNothing);
 
     await tester.tap(find.byTooltip('Close search'));

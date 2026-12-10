@@ -28,7 +28,7 @@ A custom scraper backend (`home.alecostantini.dev`) aggregates showtimes from Mi
 ## Capabilities and Constraints
 
 - Current / Coming Soon tabs, movie detail with showtimes per cinema and date.
-- Late-show filter; long-press a showtime to add it to the device calendar; "View on Letterboxd" link.
+- "Questa sera all'Anteo" section on Now Showing (tonight's shows from 21:30 at Anteo Palazzo del Cinema); long-press a showtime to add it to the device calendar; "View on Letterboxd" link.
 - Favorites (local, SharedPreferences) with new-showtime notifications.
 - Themes: System, Light, Dark, Neon.
 - Targets Android and iOS; design language should adapt per OS. iOS distribution/update path is undecided (the in-app updater is Android-only).

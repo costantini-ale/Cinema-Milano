@@ -32,13 +32,12 @@ FakeMovieSource _onlyTomorrow() => FakeMovieSource(
   ],
 );
 
-/// Search, tabs, date chips, late-show chip and the Cinemas control.
+/// Search, tabs, date chips and the Cinemas control.
 void _expectControlsOnScreen() {
   expect(find.byTooltip('Search'), findsOneWidget);
   expect(find.text('Now Showing'), findsOneWidget);
   expect(find.text('Coming Soon'), findsOneWidget);
   expect(find.widgetWithText(ChoiceChip, 'All dates'), findsOneWidget);
-  expect(find.widgetWithText(FilterChip, 'From 21:30'), findsOneWidget);
   expect(find.widgetWithText(ActionChip, 'Cinemas'), findsOneWidget);
 }
 
@@ -74,35 +73,6 @@ void main() {
       ),
     );
     expect(find.text('Nothing showing on Thu 12 Mar'), findsOneWidget);
-  });
-
-  // Stories 29, 30: late show.
-  testWidgets('late show names the time and the date', (tester) async {
-    final prefs = FakeFilterPreferencesStore(
-      const FilterPreferences(selectedDate: '2026-03-11', lateShowsOnly: true),
-    );
-    await pumpMovieList(tester, source: _source(), preferences: prefs);
-
-    expect(find.text('Nothing after 21:30 tomorrow'), findsOneWidget);
-    _expectControlsOnScreen();
-
-    await tester.tap(find.text('Clear filters'));
-    await tester.pumpAndSettle();
-    expect(tester.widget<FilterChip>(find.byType(FilterChip)).selected, false);
-    expect(find.text('Dune'), findsOneWidget);
-    expect(prefs.stored.lateShowsOnly, isFalse);
-    expect(prefs.stored.allDates, isTrue);
-  });
-
-  testWidgets('late show across all dates', (tester) async {
-    await pumpMovieList(
-      tester,
-      source: _source(),
-      preferences: FakeFilterPreferencesStore(
-        const FilterPreferences(allDates: true, lateShowsOnly: true),
-      ),
-    );
-    expect(find.text('Nothing after 21:30'), findsOneWidget);
   });
 
   // Stories 29, 30: cinema.
@@ -145,7 +115,6 @@ void main() {
     expect(find.text('No films match “zzz”'), findsOneWidget);
     expect(find.text('Clear filters'), findsNothing);
     expect(find.widgetWithText(ChoiceChip, 'All dates'), findsOneWidget);
-    expect(find.widgetWithText(FilterChip, 'From 21:30'), findsOneWidget);
     expect(find.widgetWithText(ActionChip, 'Cinemas'), findsOneWidget);
     expect(find.text('Now Showing'), findsOneWidget);
 

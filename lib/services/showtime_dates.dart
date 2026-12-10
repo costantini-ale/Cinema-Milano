@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 
+import '../l10n/l10n.dart';
 import '../models/movie.dart';
 import 'showtime_parser.dart';
 
@@ -30,10 +31,9 @@ List<DateTime> showDays(List<CinemaAvailability> availabilities, DateTime now) {
 /// app's current locale), e.g. "Sat 14 Mar".
 String dayLabel(DateTime day, DateTime now, {String? locale}) {
   final today = DateTime(now.year, now.month, now.day);
-  final italian = (locale ?? Intl.defaultLocale ?? 'en').startsWith('it');
-  if (day == today) return italian ? 'Oggi' : 'Today';
+  if (day == today) return currentL10n(locale).today;
   if (day == DateTime(today.year, today.month, today.day + 1)) {
-    return italian ? 'Domani' : 'Tomorrow';
+    return currentL10n(locale).tomorrow;
   }
   return DateFormat('EEE d MMM', locale).format(day);
 }
@@ -80,6 +80,23 @@ List<DayScreening> screeningsOn(
 }
 
 /// Plain-language explanation of a version badge such as "VO" or "3D".
-String versionExplanation(String version) =>
-    'Version: $version. How this screening is presented, for example in '
-    'original language or in 3D.';
+String versionExplanation(String version, [AppLocalizations? l10n]) =>
+    (l10n ?? currentL10n()).versionExplanation(version);
+
+/// The earliest showtime not yet started at [now], across all cinemas.
+({DateTime at, String cinemaName, String time})? nextShow(
+  List<CinemaAvailability> availabilities,
+  DateTime now,
+) {
+  ({DateTime at, String cinemaName, String time})? best;
+  for (final c in availabilities) {
+    for (final s in c.showtimes) {
+      final at = parseShowtime(c.date, s.time, now: now);
+      if (at == null || at.isBefore(now)) continue;
+      if (best == null || at.isBefore(best.at)) {
+        best = (at: at, cinemaName: c.cinemaName, time: s.time.trim());
+      }
+    }
+  }
+  return best;
+}

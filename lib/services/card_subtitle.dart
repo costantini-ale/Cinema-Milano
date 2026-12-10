@@ -1,3 +1,4 @@
+import '../l10n/l10n.dart';
 import '../models/movie.dart';
 import 'showtime_dates.dart';
 import 'showtime_parser.dart';
@@ -20,18 +21,24 @@ class CardSubtitle {
   final String? next;
 
   /// Merged screen-reader label for a card.
-  String semanticsLabel(String title) => [
-    title,
-    if (spokenCinemas != null) 'at $spokenCinemas',
-    if (next != null) 'next showtime $next' else if (times != null) times!,
-  ].join(', ');
+  String semanticsLabel(String title, [AppLocalizations? l10n]) {
+    l10n ??= currentL10n();
+    return [
+      title,
+      if (spokenCinemas != null) l10n.cardSemanticsAt(spokenCinemas!),
+      if (next != null)
+        l10n.cardSemanticsNext(next!)
+      else if (times != null)
+        times!,
+    ].join(', ');
+  }
 }
 
 /// Builds the subtitle for [movie] under the active filters.
 ///
 /// With [day] (a calendar day) or [allDates], only showings on that day (or
 /// any day) count and showtimes already started at [now] are dropped.
-/// [lateOnly] keeps showtimes from 21:30. [selectedCinemas] empty means all.
+/// [selectedCinemas] empty means all.
 /// Set [timed] false for lists without date filters (Coming Soon): cinemas
 /// only, no times.
 CardSubtitle cardSubtitle(
@@ -40,7 +47,6 @@ CardSubtitle cardSubtitle(
   required Set<String> selectedCinemas,
   DateTime? day,
   bool allDates = false,
-  bool lateOnly = false,
   bool timed = true,
 }) {
   final names = <String>[];
@@ -65,7 +71,6 @@ CardSubtitle cardSubtitle(
     selectedCinemas: selectedCinemas,
     day: day,
     allDates: allDates,
-    lateOnly: lateOnly,
   )) {
     addName(c.cinemaName);
     upcoming.add((at, s.time.trim()));
@@ -86,7 +91,7 @@ CardSubtitle cardSubtitle(
 
 /// The showings of [movie] that count under the filters: not yet started at
 /// [now], at one of [selectedCinemas] (empty = any), on [day] unless
-/// [allDates], and from the late-show time when [lateOnly]. The grid filter
+/// [allDates]. The grid filter
 /// and the card subtitle both use this, so a film listed always has a time to
 /// show.
 Iterable<(CinemaAvailability, ShowTime, DateTime)> upcomingShowings(
@@ -95,14 +100,12 @@ Iterable<(CinemaAvailability, ShowTime, DateTime)> upcomingShowings(
   Set<String> selectedCinemas = const {},
   DateTime? day,
   bool allDates = false,
-  bool lateOnly = false,
 }) sync* {
   for (final c in movie.cinemas) {
     if (selectedCinemas.isNotEmpty && !selectedCinemas.contains(c.cinemaName)) {
       continue;
     }
     for (final s in c.showtimes) {
-      if (lateOnly && !isLateShow(s.time)) continue;
       final at = parseShowtime(c.date, s.time, now: now);
       if (at == null) continue;
       if (!allDates && DateTime(at.year, at.month, at.day) != day) continue;
@@ -117,7 +120,7 @@ CardSubtitle _result(List<String> names, List<String> labels, {int more = 0}) {
       ? null
       : names.length <= 2
       ? names.join(', ')
-      : '${names.length} cinemas';
+      : currentL10n().cinemaCount(names.length);
   final times = labels.isEmpty
       ? null
       : '${labels.join(' · ')}${more > 0 ? ' +$more' : ''}';

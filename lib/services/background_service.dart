@@ -2,6 +2,8 @@ import 'package:workmanager/workmanager.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'api_service.dart';
 import 'favorites_service.dart';
+import 'locale_service.dart';
+import '../l10n/l10n.dart';
 import '../models/movie.dart';
 
 const String taskName = 'check_schedules';
@@ -17,6 +19,9 @@ void callbackDispatcher() {
 }
 
 Future<void> _checkSchedules() async {
+  final l10n = currentL10n(
+    (await LocaleController.effectiveLocale()).languageCode,
+  );
   final favoritesService = FavoritesService();
   final apiService = ApiService();
   final flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
@@ -75,22 +80,24 @@ Future<void> _checkSchedules() async {
         }
 
         if (hasNewShowtimes) {
-          const AndroidNotificationDetails androidPlatformChannelSpecifics =
+          final AndroidNotificationDetails androidPlatformChannelSpecifics =
               AndroidNotificationDetails(
                 'cinema_scraper_channel',
-                'CineMilano Notifications',
-                channelDescription: 'Notifications for new movie showtimes',
+                l10n.notificationChannelName,
+                channelDescription: l10n.notificationChannelDescription,
                 importance: Importance.max,
                 priority: Priority.high,
                 showWhen: true,
               );
-          const NotificationDetails platformChannelSpecifics =
+          final NotificationDetails platformChannelSpecifics =
               NotificationDetails(android: androidPlatformChannelSpecifics);
 
           await flutterLocalNotificationsPlugin.show(
             fav.movie.title.hashCode,
-            'New Showtimes for ${fav.movie.title}',
-            'Found new times: ${newTimes.take(3).join(", ")}${newTimes.length > 3 ? "..." : ""}',
+            l10n.notificationTitle(fav.movie.title),
+            l10n.notificationBody(
+              '${newTimes.take(3).join(", ")}${newTimes.length > 3 ? "..." : ""}',
+            ),
             platformChannelSpecifics,
           );
 
