@@ -19,11 +19,11 @@ void main() {
     tester,
   ) async {
     await pumpDetails(tester, Movie(title: 'Dune', cast: 'A, B', tmdbId: 1));
-    expect(find.text('View on Letterboxd'), findsOneWidget);
+    expect(find.byTooltip('View on Letterboxd'), findsOneWidget);
   });
 
   testWidgets('hides View on Letterboxd without a TMDB id', (tester) async {
     await pumpDetails(tester, Movie(title: 'Dune', cast: 'A, B'));
-    expect(find.text('View on Letterboxd'), findsNothing);
+    expect(find.byTooltip('View on Letterboxd'), findsNothing);
   });
 }

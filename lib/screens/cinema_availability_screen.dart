@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:add_2_calendar/add_2_calendar.dart';
 import '../models/movie.dart';
+import '../theme/app_theme.dart';
+import '../widgets/poster_card.dart';
 
 class CinemaAvailabilityScreen extends StatefulWidget {
   final MovieAvailability movieAvailability;
@@ -308,23 +310,9 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
                                   ),
                                   if (firstCinema.version != null) ...[
                                     const SizedBox(width: 8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.blueGrey,
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                      child: Text(
-                                        firstCinema.version!,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
+                                    CinemaBadge(
+                                      label: firstCinema.version!,
+                                      color: context.cinemaColors.versionTag,
                                     ),
                                   ],
                                   if (bookingUrl != null) ...[
@@ -432,15 +420,17 @@ class _LetterboxdButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final variant = dark ? 'neg' : 'pos';
-    return OutlinedButton.icon(
-      onPressed: onPressed,
-      icon: SvgPicture.asset(
-        'assets/letterboxd/letterboxd-decal-dots-$variant-rgb.svg',
-        width: 24,
-        height: 24,
-        excludeFromSemantics: true,
+    return Tooltip(
+      message: 'View on Letterboxd',
+      child: OutlinedButton(
+        onPressed: onPressed,
+        child: SvgPicture.asset(
+          'assets/letterboxd/letterboxd-decal-dots-$variant-rgb.svg',
+          width: 24,
+          height: 24,
+          semanticsLabel: 'View on Letterboxd',
+        ),
       ),
-      label: const Text('View on Letterboxd'),
     );
   }
 }

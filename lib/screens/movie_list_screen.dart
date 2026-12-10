@@ -8,6 +8,7 @@ import 'cinema_availability_screen.dart';
 import 'favorites_screen.dart';
 import 'settings_screen.dart';
 import '../services/update_service.dart';
+import '../widgets/poster_card.dart';
 import '../widgets/update_dialog.dart';
 
 class MovieListScreen extends StatefulWidget {
@@ -381,8 +382,9 @@ class _MovieListScreenState extends State<MovieListScreen>
                                   vertical: 12,
                                 ),
                                 filled: true,
-                                fillColor:
-                                    Theme.of(context).scaffoldBackgroundColor,
+                                fillColor: Theme.of(
+                                  context,
+                                ).scaffoldBackgroundColor,
                               ),
                               onChanged: (value) {
                                 setState(() {
@@ -507,146 +509,41 @@ class _MovieListScreenState extends State<MovieListScreen>
       child: GridView.builder(
         key: PageStorageKey(key),
         padding: const EdgeInsets.all(8.0),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          childAspectRatio: 0.7,
-          crossAxisSpacing: 8.0,
-          mainAxisSpacing: 8.0,
-        ),
+        gridDelegate: PosterCard.gridDelegate,
         itemCount: movies.length,
         itemBuilder: (context, index) {
           final movieAvail = movies[index];
           final movie = movieAvail.movie;
 
-          return Card(
-            clipBehavior: Clip.antiAlias,
-            elevation: 2,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: InkWell(
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    // With the late-show filter on, the detail screen lists
-                    // only late showtimes. The card keeps the full data so a
-                    // favorite is saved with every showtime.
-                    builder: (context) => CinemaAvailabilityScreen(
-                      movieAvailability: key == 'nowShowing' && _lateShowsOnly
-                          ? movieAvail.onlyLateShows()
-                          : movieAvail,
-                    ),
-                  ),
-                );
+          return PosterCard(
+            movie: movie,
+            subtitle:
+                'Available at: ${movieAvail.cinemas.map((c) => c.cinemaName).join(', ')}',
+            topRight: movie.specialEvent != null
+                ? EventBadge(movie.specialEvent!)
+                : null,
+            topLeft: FavoriteHeart(
+              isFavorite: _favoriteMovieTitles.contains(movie.title),
+              onTap: () async {
+                await _favoritesService.toggleFavorite(movieAvail);
+                await _loadFavorites();
               },
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        movie.posterUrl != null
-                            ? Image.network(
-                                movie.posterUrl!,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) =>
-                                    Container(
-                                      color: Colors.grey[300],
-                                      child: const Icon(Icons.movie, size: 50),
-                                    ),
-                              )
-                            : Container(
-                                color: Colors.grey[300],
-                                child: const Icon(Icons.movie, size: 50),
-                              ),
-
-                        if (movie.specialEvent != null)
-                          Positioned(
-                            top: 8,
-                            right: 8,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.orange,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                movie.specialEvent!,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ),
-                        Positioned(
-                          top: 8,
-                          left: 8,
-                          child: GestureDetector(
-                            onTap: () async {
-                              await _favoritesService.toggleFavorite(
-                                movieAvail,
-                              );
-                              await _loadFavorites();
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withOpacity(0.5),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                _favoriteMovieTitles.contains(movie.title)
-                                    ? Icons.favorite
-                                    : Icons.favorite_border,
-                                color:
-                                    _favoriteMovieTitles.contains(movie.title)
-                                    ? Colors.red
-                                    : Colors.white,
-                                size: 20,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          movie.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Available at: ${movieAvail.cinemas.map((c) => c.cinemaName).join(', ')}',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: Colors.grey[600],
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
             ),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  // With the late-show filter on, the detail screen lists
+                  // only late showtimes. The card keeps the full data so a
+                  // favorite is saved with every showtime.
+                  builder: (context) => CinemaAvailabilityScreen(
+                    movieAvailability: key == 'nowShowing' && _lateShowsOnly
+                        ? movieAvail.onlyLateShows()
+                        : movieAvail,
+                  ),
+                ),
+              );
+            },
           );
         },
       ),
