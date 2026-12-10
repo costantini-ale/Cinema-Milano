@@ -14,7 +14,10 @@ Future<void> pumpHeader(
     MaterialApp(
       home: Scaffold(
         body: SingleChildScrollView(
-          child: MovieDetailsHeader(movie: movie, heroScope: heroScope),
+          child: MovieDetailsHeader(
+            movie: movie,
+            heroScope: heroScope,
+          ),
         ),
       ),
     ),

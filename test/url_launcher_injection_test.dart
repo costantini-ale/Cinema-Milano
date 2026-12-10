@@ -184,6 +184,20 @@ void main() {
       expect(opened, [DateTime(2026, 3, 10, 21, 0)]);
     });
 
+    testWidgets('Open action failure shows a calendar snackbar', (
+      tester,
+    ) async {
+      await pumpCal(
+        tester,
+        adder: (_) async => true,
+        opener: (_) async => false,
+      );
+      await addViaSheet(tester);
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining("Couldn't open the calendar"), findsOneWidget);
+    });
+
     testWidgets('no Open action when the calendar cannot be opened', (
       tester,
     ) async {

@@ -3,13 +3,11 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
-
 import 'screens/movie_list_screen.dart';
 import 'services/theme_service.dart';
 import 'theme/app_theme.dart';
 
 import 'package:workmanager/workmanager.dart';
-
 import 'services/background_service.dart';
 
 Future<void> main() async {

@@ -89,6 +89,15 @@ void main() {
     expect(find.text('Add to calendar'), findsOneWidget);
   });
 
+  testWidgets('no-link chip opens the sheet on long-press', (tester) async {
+    await pumpChip(tester);
+    await tester.longPress(find.text('20:30'));
+    await tester.pumpAndSettle();
+    expect(find.text('Book'), findsNothing);
+    expect(find.text('No booking link'), findsOneWidget);
+    expect(find.text('Add to calendar'), findsOneWidget);
+  });
+
   testWidgets('chips expose bookable / not-bookable semantics', (tester) async {
     final handle = tester.ensureSemantics();
     await pumpChip(tester, onBook: () {});

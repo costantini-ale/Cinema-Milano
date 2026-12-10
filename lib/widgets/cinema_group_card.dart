@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-
 import '../models/movie.dart';
 import '../services/showtime_dates.dart';
 import '../services/showtime_parser.dart';

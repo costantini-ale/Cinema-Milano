@@ -190,7 +190,9 @@ class FavoriteHeart extends StatelessWidget {
         child: SizedBox(
           width: 48,
           height: 48,
-          child: Center(child: onScrim ? _scrimmed(context) : _icon(context)),
+          child: Center(
+            child: onScrim ? _scrimmed(context) : _icon(context),
+          ),
         ),
       ),
     );
