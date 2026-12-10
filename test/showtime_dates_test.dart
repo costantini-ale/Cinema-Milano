@@ -56,4 +56,28 @@ void main() {
   test('version explanation names the version', () {
     expect(versionExplanation('VO'), contains('VO'));
   });
+
+  test('today drops started showtimes and disappears when none remain', () {
+    final a = [
+      avail('Anteo', '10/03/2026', ['14:00', '16:00']),
+    ];
+    final s = screeningsOn(DateTime(2026, 3, 10), a, now);
+    expect([for (final t in s.single.showtimes) t.time], ['16:00']);
+    expect(
+      showDays([
+        avail('Anteo', '10/03/2026', ['14:00']),
+      ], now),
+      isEmpty,
+    );
+  });
+
+  test('screeningsOn skips cinemas without showtimes', () {
+    final a = [avail('Anteo', '14/03/2026', [])];
+    expect(screeningsOn(DateTime(2026, 3, 14), a, now), isEmpty);
+  });
+
+  test('Today and Tomorrow are Italian for it', () {
+    expect(dayLabel(DateTime(2026, 3, 10), now, locale: 'it'), 'Oggi');
+    expect(dayLabel(DateTime(2026, 3, 11), now, locale: 'it'), 'Domani');
+  });
 }

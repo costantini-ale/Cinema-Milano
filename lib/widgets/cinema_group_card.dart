@@ -17,7 +17,7 @@ class VersionBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Tooltip(
     message: versionExplanation(version),
-    triggerMode: TooltipTriggerMode.tap,
+    triggerMode: TooltipTriggerMode.longPress,
     child: CinemaBadge(label: version, color: context.cinemaColors.versionTag),
   );
 }

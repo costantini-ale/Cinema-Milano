@@ -8,26 +8,32 @@ DateTime? _dayOf(String date, DateTime now) {
   return d == null ? null : DateTime(d.year, d.month, d.day);
 }
 
+bool _notStarted(CinemaAvailability c, ShowTime s, DateTime now) {
+  final at = parseShowtime(c.date, s.time, now: now);
+  return at != null && !at.isBefore(now);
+}
+
 /// Distinct calendar days (today onwards) that have at least one showtime,
 /// earliest first.
 List<DateTime> showDays(List<CinemaAvailability> availabilities, DateTime now) {
   final today = DateTime(now.year, now.month, now.day);
   final days = <DateTime>{};
   for (final c in availabilities) {
-    if (c.showtimes.isEmpty) continue;
+    if (!c.showtimes.any((s) => _notStarted(c, s, now))) continue;
     final day = _dayOf(c.date, now);
     if (day != null && !day.isBefore(today)) days.add(day);
   }
   return days.toList()..sort();
 }
 
-/// "Today", "Tomorrow", otherwise a short date in [locale] (defaults to the
+/// "Today"/"Tomorrow" (Oggi/Domani in Italian), otherwise a short date in [locale] (defaults to the
 /// app's current locale), e.g. "Sat 14 Mar".
 String dayLabel(DateTime day, DateTime now, {String? locale}) {
   final today = DateTime(now.year, now.month, now.day);
-  if (day == today) return 'Today';
+  final italian = (locale ?? Intl.defaultLocale ?? 'en').startsWith('it');
+  if (day == today) return italian ? 'Oggi' : 'Today';
   if (day == DateTime(today.year, today.month, today.day + 1)) {
-    return 'Tomorrow';
+    return italian ? 'Domani' : 'Tomorrow';
   }
   return DateFormat('EEE d MMM', locale).format(day);
 }
@@ -50,11 +56,13 @@ List<DayScreening> screeningsOn(
       <String, ({String name, String? version, List<ShowTime> t})>{};
   for (final c in availabilities) {
     if (_dayOf(c.date, now) != day) continue;
+    final upcomingTimes = c.showtimes.where((s) => _notStarted(c, s, now));
+    if (upcomingTimes.isEmpty) continue;
     final g = grouped.putIfAbsent(
       '${c.cinemaName}\u0000${c.version}',
       () => (name: c.cinemaName, version: c.version, t: <ShowTime>[]),
     );
-    g.t.addAll(c.showtimes);
+    g.t.addAll(upcomingTimes);
   }
   int minutes(ShowTime s) {
     final d = parseShowtime('today', s.time, now: now);

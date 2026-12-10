@@ -30,6 +30,12 @@ class CinemaAvailabilityScreen extends StatefulWidget {
       _CinemaAvailabilityScreenState();
 }
 
+/// ASCII `dd/MM/yyyy`, independent of the device locale's digits.
+String _ddMMyyyy(DateTime d) =>
+    '${d.day.toString().padLeft(2, '0')}/'
+    '${d.month.toString().padLeft(2, '0')}/'
+    '${d.year.toString().padLeft(4, '0')}';
+
 class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
   late MovieAvailability _movieAvailability;
   final Map<String, bool> _expandedCinemas = {};
@@ -204,7 +210,7 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
         ),
         DayScreeningsList(
           screenings: screeningsOn(selected, _movieAvailability.cinemas, now),
-          date: DateFormat('dd/MM/yyyy').format(selected),
+          date: _ddMMyyyy(selected),
           onLaunchUrl: _launchUrl,
           onAddToCalendar: _addToCalendar,
         ),
@@ -243,6 +249,7 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
                         (cinemaNames.length == 1 ||
                             CinemaGroupCard.hasScreeningToday(
                               groupedCinemas[cinemaName]!,
+                              now: _now,
                             ));
                     setState(() {
                       _expandedCinemas[cinemaName] = !current;
