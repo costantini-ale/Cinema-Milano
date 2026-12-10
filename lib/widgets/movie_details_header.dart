@@ -4,8 +4,8 @@ import '../models/movie.dart';
 import '../theme/app_theme.dart';
 import 'poster_card.dart';
 
-/// Poster-led header of the details screen: poster and title side by side,
-/// a fixed Letterboxd slot, secondary credits and a clamped plot.
+/// Compact header of the details screen: small poster beside the credits,
+/// then a clamped plot. The title lives in the app bar.
 class MovieDetailsHeader extends StatefulWidget {
   final Movie movie;
   final void Function(String url) onLaunchUrl;
@@ -28,7 +28,7 @@ class MovieDetailsHeader extends StatefulWidget {
 }
 
 class _MovieDetailsHeaderState extends State<MovieDetailsHeader> {
-  static const _posterWidth = 120.0;
+  static const _posterWidth = 96.0;
   static const _plotLines = 3;
   bool _plotExpanded = false;
 
@@ -53,30 +53,8 @@ class _MovieDetailsHeaderState extends State<MovieDetailsHeader> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      movie.title,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    // Fixed slot: the button never moves with the credits.
-                    SizedBox(
-                      height: 48,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: switch (movie.letterboxdUrl) {
-                          final url? => _LetterboxdButton(
-                            onPressed: () => widget.onLaunchUrl(url),
-                          ),
-                          null => null,
-                        },
-                      ),
-                    ),
-                    if (movie.director != null) ...[
-                      const SizedBox(height: 8),
+                    if (movie.director != null)
                       Text('Directed by ${movie.director!}', style: secondary),
-                    ],
                     if (movie.cast != null) ...[
                       const SizedBox(height: 4),
                       Text(movie.cast!, style: secondary),
@@ -119,13 +97,20 @@ class _MovieDetailsHeaderState extends State<MovieDetailsHeader> {
             if (overflows)
               InkWell(
                 onTap: () => setState(() => _plotExpanded = !_plotExpanded),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Text(
-                    _plotExpanded ? 'less' : 'more',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.bold,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: 48,
+                    minWidth: 48,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: 1,
+                    child: Text(
+                      _plotExpanded ? 'less' : 'more',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ),
@@ -172,12 +157,12 @@ class _MovieDetailsHeaderState extends State<MovieDetailsHeader> {
   }
 }
 
-/// Outlined button with the unmodified official Letterboxd dots decal.
+/// App bar action with the unmodified official Letterboxd dots decal.
 /// The `neg` variant is for dark backgrounds, `pos` for light ones.
-class _LetterboxdButton extends StatelessWidget {
+class LetterboxdAction extends StatelessWidget {
   final VoidCallback onPressed;
 
-  const _LetterboxdButton({required this.onPressed});
+  const LetterboxdAction({super.key, required this.onPressed});
 
   @override
   Widget build(BuildContext context) {
@@ -185,9 +170,9 @@ class _LetterboxdButton extends StatelessWidget {
     final variant = dark ? 'neg' : 'pos';
     return Tooltip(
       message: 'View on Letterboxd',
-      child: OutlinedButton(
+      child: IconButton(
         onPressed: onPressed,
-        child: SvgPicture.asset(
+        icon: SvgPicture.asset(
           'assets/letterboxd/letterboxd-decal-dots-$variant-rgb.svg',
           width: 24,
           height: 24,
