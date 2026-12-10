@@ -52,10 +52,14 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
 
   void _showCalendarFailure(String message) {
     if (!mounted) return;
+    final scheme = Theme.of(context).colorScheme;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Failed to add to calendar: $message'),
-        backgroundColor: Colors.red,
+        content: Text(
+          'Failed to add to calendar: $message',
+          style: TextStyle(color: scheme.onError),
+        ),
+        backgroundColor: scheme.error,
       ),
     );
   }
@@ -95,7 +99,6 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
               'Added to calendar: ${_movieAvailability.movie.title}, '
               '${DateFormat('EEE d MMM, HH:mm').format(eventDateTime)}',
             ),
-            backgroundColor: Colors.green,
           ),
         );
       }
