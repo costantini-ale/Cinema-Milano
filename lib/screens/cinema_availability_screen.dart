@@ -18,11 +18,15 @@ class CinemaAvailabilityScreen extends StatefulWidget {
   /// Clock for "today" / "tomorrow" (injectable for tests).
   final DateTime? now;
 
+  /// Opens a URL; returns false on failure. Defaults to an external launch.
+  final Future<bool> Function(String url)? urlLauncher;
+
   const CinemaAvailabilityScreen({
     super.key,
     required this.movieAvailability,
     this.heroScope = '',
     this.now,
+    this.urlLauncher,
   });
 
   @override
@@ -110,10 +114,13 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
   Future<void> _launchUrl(String urlString) async {
     var launched = false;
     try {
-      launched = await launchUrl(
-        Uri.parse(urlString),
-        mode: LaunchMode.externalApplication,
-      );
+      final launcher = widget.urlLauncher;
+      launched = launcher != null
+          ? await launcher(urlString)
+          : await launchUrl(
+              Uri.parse(urlString),
+              mode: LaunchMode.externalApplication,
+            );
     } catch (_) {}
     if (!launched && mounted) {
       ScaffoldMessenger.of(
