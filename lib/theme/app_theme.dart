@@ -156,6 +156,20 @@ abstract final class AppThemes {
       ),
     ),
     iconTheme: const IconThemeData(color: NeonColors.yellow, size: 26),
+    // Cyan is glow: press feedback on icon buttons (e.g. the Letterboxd decal,
+    // which must stay unrecolored) glows cyan.
+    iconButtonTheme: IconButtonThemeData(
+      style: ButtonStyle(
+        overlayColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.pressed)
+              ? NeonColors.cyan.withValues(alpha: 0.2)
+              : states.contains(WidgetState.hovered) ||
+                    states.contains(WidgetState.focused)
+              ? NeonColors.cyan.withValues(alpha: 0.1)
+              : null,
+        ),
+      ),
+    ),
     cardTheme: CardThemeData(
       color: NeonColors.card,
       shape: RoundedRectangleBorder(

@@ -35,6 +35,7 @@ void main() {
         expect(theme.chipTheme.shadowColor, isNull);
         expect(theme.snackBarTheme.actionTextColor, isNull);
         expect(theme.cardTheme.shadowColor, isNull);
+        expect(theme.iconButtonTheme.style, isNull);
       });
     }
   });
@@ -72,6 +73,50 @@ void main() {
     expect(chip.elevation, 0);
     expect(chip.shadowColor, Colors.transparent);
   });
+
+  test(
+    'Neon icon buttons (Letterboxd) press in a cyan glow via theme data',
+    () {
+      final style = AppThemes.neon().iconButtonTheme.style!;
+      final overlay = style.overlayColor!.resolve({WidgetState.pressed})!;
+      expect(
+        overlay.toARGB32() & 0x00FFFFFF,
+        NeonColors.cyan.toARGB32() & 0x00FFFFFF,
+      );
+    },
+  );
+
+  for (final e in {
+    'Light': AppThemes.light(),
+    'Dark': AppThemes.dark(),
+    'Neon': AppThemes.neon(),
+  }.entries) {
+    testWidgets('${e.key}: sheet Book action uses the primary role', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: e.value,
+          home: Scaffold(
+            body: ShowtimeChip(
+              time: '20:30',
+              onBook: () {},
+              onAddToCalendar: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.longPress(find.text('20:30'));
+      await tester.pumpAndSettle();
+      final tile = tester.widget<ListTile>(
+        find.widgetWithText(ListTile, 'Book'),
+      );
+      final primary = e.value.colorScheme.primary;
+      expect(tile.iconColor, primary);
+      expect(tile.textColor, primary);
+      if (e.key == 'Neon') expect(primary, NeonColors.pink);
+    });
+  }
 
   test('Neon segmented toggle is pink when selected', () {
     final style = AppThemes.neon().segmentedButtonTheme.style!;
