@@ -67,8 +67,10 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
   }
 
   Future<void> _toggleFavorite() async {
-    await _favoritesService.toggleFavorite(_movieAvailability);
-    await _loadFavorite();
+    final nowFavorite = await _favoritesService.toggleFavorite(
+      _movieAvailability,
+    );
+    if (mounted) setState(() => _isFavorite = nowFavorite);
   }
 
   void _showCalendarFailure(String message) {
@@ -170,7 +172,11 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
         actions: [
           if (_movieAvailability.movie.letterboxdUrl case final url?)
             LetterboxdAction(onPressed: () => _launchUrl(url)),
-          FavoriteHeart(isFavorite: _isFavorite, onTap: _toggleFavorite),
+          FavoriteHeart(
+            isFavorite: _isFavorite,
+            onTap: _toggleFavorite,
+            onScrim: false,
+          ),
         ],
       ),
       body: SingleChildScrollView(
@@ -179,7 +185,6 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
           children: [
             MovieDetailsHeader(
               movie: _movieAvailability.movie,
-              onLaunchUrl: _launchUrl,
               heroScope: widget.heroScope,
             ),
             const Divider(),
@@ -257,7 +262,7 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('No upcoming showtimes for this film.', style: muted),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           if (_isFavorite)
             Row(
               children: [
@@ -272,10 +277,6 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
                     "We'll notify you when showtimes appear.",
                     style: theme.textTheme.bodyMedium,
                   ),
-                ),
-                TextButton(
-                  onPressed: _toggleFavorite,
-                  child: const Text('Turn off'),
                 ),
               ],
             )

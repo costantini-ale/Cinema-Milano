@@ -15,7 +15,8 @@ class FavoritesService {
     return decoded.map((e) => MovieAvailability.fromJson(e)).toList();
   }
 
-  Future<void> toggleFavorite(MovieAvailability movie) async {
+  /// Toggles [movie]; returns whether it is a favorite afterwards.
+  Future<bool> toggleFavorite(MovieAvailability movie) async {
     final prefs = await SharedPreferences.getInstance();
     final favorites = await getFavorites();
 
@@ -35,6 +36,7 @@ class FavoritesService {
       _favoritesKey,
       json.encode(favorites.map((e) => e.toJson()).toList()),
     );
+    return index < 0;
   }
 
   Future<void> updateFavorite(MovieAvailability movie) async {

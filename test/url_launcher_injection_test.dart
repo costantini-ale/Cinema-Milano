@@ -50,6 +50,55 @@ void main() {
     expect(find.text("Couldn't open the link."), findsNothing);
   });
 
+  testWidgets('day and view mode persist after an external launch returns', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(null);
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CinemaAvailabilityScreen(
+          now: DateTime(2026, 3, 10, 15, 0),
+          urlLauncher: (_) async => true,
+          movieAvailability: MovieAvailability(
+            movie: Movie(title: 'Dune'),
+            cinemas: [
+              CinemaAvailability(
+                cinemaName: 'Anteo',
+                date: '10/03/2026',
+                showtimes: [ShowTime(time: '21:00')],
+              ),
+              CinemaAvailability(
+                cinemaName: 'Mexico',
+                date: '14/03/2026',
+                showtimes: [
+                  ShowTime(time: '18:15', bookingUrl: 'https://book.example/2'),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Sat 14 Mar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('18:15'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Book'));
+    await tester.pumpAndSettle();
+    // Still on the selected day, by-date view.
+    expect(find.text('Mexico'), findsOneWidget);
+    expect(find.text('Anteo'), findsNothing);
+
+    await tester.tap(find.text('By cinema'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('By date'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mexico'), findsOneWidget);
+  });
+
   testWidgets('shows a snackbar when the launcher reports failure', (
     tester,
   ) async {

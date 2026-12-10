@@ -162,16 +162,20 @@ class EventBadge extends StatelessWidget {
   );
 }
 
-/// Heart toggle on a dark scrim, readable over any poster.
+/// Heart toggle. By default it sits on a dark scrim, readable over any
+/// poster; with [onScrim] false (app bar) it drops the scrim and takes its
+/// colours from the theme's colour scheme.
 class FavoriteHeart extends StatelessWidget {
   const FavoriteHeart({
     super.key,
     required this.isFavorite,
     required this.onTap,
+    this.onScrim = true,
   });
 
   final bool isFavorite;
   final VoidCallback onTap;
+  final bool onScrim;
 
   @override
   Widget build(BuildContext context) {
@@ -187,23 +191,32 @@ class FavoriteHeart extends StatelessWidget {
           width: 48,
           height: 48,
           child: Center(
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.5),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                isFavorite ? Icons.favorite : Icons.favorite_border,
-                color: isFavorite
-                    ? context.cinemaColors.favorite
-                    : Colors.white,
-                size: 20,
-              ),
-            ),
+            child: onScrim ? _scrimmed(context) : _icon(context),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _scrimmed(BuildContext context) => Container(
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(
+      color: Colors.black.withOpacity(0.5),
+      shape: BoxShape.circle,
+    ),
+    child: Icon(
+      isFavorite ? Icons.favorite : Icons.favorite_border,
+      color: isFavorite ? context.cinemaColors.favorite : Colors.white,
+      size: 20,
+    ),
+  );
+
+  Widget _icon(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Icon(
+      isFavorite ? Icons.favorite : Icons.favorite_border,
+      color: isFavorite ? scheme.error : scheme.onSurface,
+      size: 24,
     );
   }
 }
