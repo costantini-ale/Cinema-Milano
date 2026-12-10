@@ -126,6 +126,51 @@ class _MovieListScreenState extends State<MovieListScreen>
     }
   }
 
+  /// Flips the heart at once, then saves. A failed save puts the heart back
+  /// and says so; a successful one confirms, with Undo when removing.
+  Future<void> _toggleFavorite(MovieAvailability movieAvail) async {
+    final title = movieAvail.movie.title;
+    final messenger = ScaffoldMessenger.of(context);
+    final wasFavorite = _favoriteMovieTitles.contains(title);
+
+    void show(bool favorite) => setState(() {
+      favorite
+          ? _favoriteMovieTitles.add(title)
+          : _favoriteMovieTitles.remove(title);
+    });
+
+    show(!wasFavorite);
+    try {
+      await _favoritesService.toggleFavorite(movieAvail);
+    } catch (e) {
+      debugPrint('Saving favorite failed: $e');
+      if (!mounted) return;
+      show(wasFavorite);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text("Couldn't save favorite. Try again.")),
+        );
+      return;
+    }
+    if (!mounted) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            wasFavorite ? 'Removed from favorites' : 'Added to favorites',
+          ),
+          action: wasFavorite
+              ? SnackBarAction(
+                  label: 'Undo',
+                  onPressed: () => _toggleFavorite(movieAvail),
+                )
+              : null,
+        ),
+      );
+  }
+
   List<String> _getAvailableDates(List<MovieAvailability> movies) {
     final dates = <String>{};
     for (final movie in movies) {
@@ -578,10 +623,7 @@ class _MovieListScreenState extends State<MovieListScreen>
                 : null,
             topLeft: FavoriteHeart(
               isFavorite: _favoriteMovieTitles.contains(movie.title),
-              onTap: () async {
-                await _favoritesService.toggleFavorite(movieAvail);
-                await _loadFavorites();
-              },
+              onTap: () => _toggleFavorite(movieAvail),
             ),
             onTap: () {
               Navigator.push(
