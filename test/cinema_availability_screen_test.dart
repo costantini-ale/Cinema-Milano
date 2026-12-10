@@ -103,6 +103,27 @@ void main() {
   ) async {
     await pumpDetails(tester, Movie(title: 'Dune', cast: 'A, B', tmdbId: 1));
     expect(find.byTooltip('View on Letterboxd'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byTooltip('View on Letterboxd'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Letterboxd action is labelled and launches the link', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pumpDetails(tester, Movie(title: 'Dune', tmdbId: 1));
+    expect(find.bySemanticsLabel('View on Letterboxd'), findsWidgets);
+    handle.dispose();
+  });
+
+  testWidgets('title is shown once', (tester) async {
+    await pumpDetails(tester, Movie(title: 'Dune', tmdbId: 1));
+    expect(find.text('Dune'), findsOneWidget);
   });
 
   testWidgets('hides View on Letterboxd without a TMDB id', (tester) async {

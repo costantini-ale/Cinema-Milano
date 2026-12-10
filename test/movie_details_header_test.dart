@@ -28,9 +28,29 @@ Future<void> pumpHeader(
 final longPlot = List.filled(60, 'plot').join(' ');
 
 void main() {
-  testWidgets('shows the title in the body', (tester) async {
+  testWidgets('header does not repeat the title (app bar owns it)', (
+    tester,
+  ) async {
     await pumpHeader(tester, Movie(title: 'Dune'));
-    expect(find.text('Dune'), findsOneWidget);
+    expect(find.text('Dune'), findsNothing);
+  });
+
+  testWidgets('poster is about 96px wide', (tester) async {
+    await pumpHeader(tester, Movie(title: 'Dune'));
+    expect(tester.getSize(find.byKey(MovieDetailsHeader.posterKey)).width, 96);
+  });
+
+  testWidgets('header has no Letterboxd control', (tester) async {
+    await pumpHeader(tester, Movie(title: 'Dune', tmdbId: 1));
+    expect(find.byTooltip('View on Letterboxd'), findsNothing);
+  });
+
+  testWidgets('more/less target is at least 48px tall', (tester) async {
+    await pumpHeader(tester, Movie(title: 'Dune', plot: longPlot));
+    final h = tester.getSize(
+      find.ancestor(of: find.text('more'), matching: find.byType(InkWell)),
+    );
+    expect(h.height, greaterThanOrEqualTo(48));
   });
 
   testWidgets('poster box size does not depend on the poster', (tester) async {
@@ -56,18 +76,6 @@ void main() {
   testWidgets('short plot has no more control', (tester) async {
     await pumpHeader(tester, Movie(title: 'Dune', plot: 'Short.'));
     expect(find.text('more'), findsNothing);
-  });
-
-  testWidgets('Letterboxd button stays put with or without credits', (
-    tester,
-  ) async {
-    await pumpHeader(tester, Movie(title: 'Dune', tmdbId: 1));
-    final bare = tester.getTopLeft(find.byTooltip('View on Letterboxd'));
-    await pumpHeader(
-      tester,
-      Movie(title: 'Dune', tmdbId: 1, director: 'D', cast: 'A, B'),
-    );
-    expect(tester.getTopLeft(find.byTooltip('View on Letterboxd')), bare);
   });
 
   testWidgets('poster hero tag matches the grid card', (tester) async {

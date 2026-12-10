@@ -161,6 +161,8 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
       appBar: AppBar(
         title: Text(_movieAvailability.movie.title),
         actions: [
+          if (_movieAvailability.movie.letterboxdUrl case final url?)
+            LetterboxdAction(onPressed: () => _launchUrl(url)),
           FavoriteHeart(isFavorite: _isFavorite, onTap: _toggleFavorite),
         ],
       ),
