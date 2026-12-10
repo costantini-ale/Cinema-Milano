@@ -90,13 +90,7 @@ void main() {
 
   testWidgets('every app bar action has a tooltip (story 44)', (tester) async {
     await pumpMovieList(tester, source: _source());
-    for (final label in [
-      'Search',
-      'Filter by cinema',
-      'Refresh',
-      'Favorites',
-      'Settings',
-    ]) {
+    for (final label in ['Search', 'Refresh', 'Favorites', 'Settings']) {
       expect(find.byTooltip(label), findsOneWidget, reason: label);
     }
   });

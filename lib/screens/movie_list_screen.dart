@@ -330,59 +330,92 @@ class _MovieListScreenState extends State<MovieListScreen>
     }
   }
 
-  void _showCinemaFilterDialog(List<String> allCinemas) {
-    final cinemas = allCinemas.where((c) => c != 'All').toList();
+  /// Every cinema known from either tab, plus any saved selection that no
+  /// longer shows films, so it can still be unticked.
+  List<String> get _knownCinemas {
+    final names = {
+      ..._getUniqueCinemas([
+        ...?_nowShowingLoad.data,
+        ...?_comingSoonLoad.data,
+      ]),
+      ..._selectedCinemas,
+    }..remove('All');
+    return names.toList()..sort();
+  }
 
-    showDialog(
+  void _showCinemasSheet() {
+    final cinemas = _knownCinemas;
+    showModalBottomSheet<void>(
       context: context,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setStateDialog) {
-            return AlertDialog(
-              title: const Text('Select Cinemas'),
-              content: SingleChildScrollView(
-                child: ListBody(
-                  children: cinemas.map((cinema) {
-                    final isSelected = _selectedCinemas.contains(cinema);
-                    return CheckboxListTile(
-                      value: isSelected,
-                      title: Text(cinema),
-                      onChanged: (bool? value) {
-                        setStateDialog(() {
-                          if (value == true) {
-                            _selectedCinemas.add(cinema);
-                          } else {
-                            _selectedCinemas.remove(cinema);
-                          }
-                        });
-                        _savePreferences();
-                      },
-                    );
-                  }).toList(),
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final theme = Theme.of(context);
+          void change(VoidCallback mutate) {
+            setSheetState(() => setState(mutate));
+            _savePreferences();
+          }
+
+          return ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 12, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Cinemas',
+                          style: theme.textTheme.titleLarge,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _selectedCinemas.isEmpty
+                            ? null
+                            : () => change(_selectedCinemas.clear),
+                        child: const Text('Clear'),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              actions: [
-                TextButton(
-                  child: const Text('Clear All'),
-                  onPressed: () {
-                    setStateDialog(() {
-                      _selectedCinemas.clear();
-                    });
-                    _savePreferences();
-                  },
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                  child: Text(
+                    'Applies to Now Showing and Coming Soon',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
-                TextButton(
-                  child: const Text('Done'),
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    setState(() {});
-                  },
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final cinema in cinemas)
+                        CheckboxListTile(
+                          value: _selectedCinemas.contains(cinema),
+                          title: Text(cinema),
+                          onChanged: (value) => change(
+                            () => value == true
+                                ? _selectedCinemas.add(cinema)
+                                : _selectedCinemas.remove(cinema),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ],
-            );
-          },
-        );
-      },
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -430,20 +463,6 @@ class _MovieListScreenState extends State<MovieListScreen>
                   icon: const Icon(Icons.search),
                   tooltip: 'Search',
                   onPressed: () => setState(() => _searchOpen = true),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.filter_list),
-                  tooltip: 'Filter by cinema',
-                  onPressed:
-                      _nowShowingLoad.data == null &&
-                          _comingSoonLoad.data == null
-                      ? null
-                      : () => _showCinemaFilterDialog(
-                          _getUniqueCinemas([
-                            ...?_nowShowingLoad.data,
-                            ...?_comingSoonLoad.data,
-                          ]),
-                        ),
                 ),
                 IconButton(
                   icon: const Icon(Icons.refresh),
@@ -607,25 +626,53 @@ class _MovieListScreenState extends State<MovieListScreen>
                 ),
               ],
             ),
-            if (_selectedCinemas.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8.0,
-                  vertical: 4.0,
-                ),
-                child: Chip(
-                  label: Text(
-                    'Filtering by: ${_selectedCinemas.length} cinemas',
-                  ),
-                  onDeleted: () {
-                    setState(() => _selectedCinemas.clear());
-                    _savePreferences();
-                  },
-                ),
-              ),
+            _buildCinemasRow(),
           ],
         );
       },
+    );
+  }
+
+  /// The labelled Cinemas control (badge = active count) and, when a filter
+  /// is on, a chip naming the cinemas that clears it in one tap. Both sit in
+  /// the pinned header, so they stay put while the grid scrolls.
+  Widget _buildCinemasRow() {
+    final count = _selectedCinemas.length;
+    final names = _selectedCinemas.toList()..sort();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+      child: Row(
+        children: [
+          ActionChip(
+            avatar: Badge(
+              isLabelVisible: count > 0,
+              label: Text('$count'),
+              child: const Icon(Icons.theaters_outlined, size: 18),
+            ),
+            label: const Text('Cinemas'),
+            tooltip: 'Choose cinemas',
+            onPressed: _knownCinemas.isEmpty ? null : _showCinemasSheet,
+          ),
+          if (count > 0) ...[
+            const SizedBox(width: 8),
+            Flexible(
+              child: InputChip(
+                label: Text(
+                  '$count ${count == 1 ? 'cinema' : 'cinemas'}: '
+                  '${names.join(', ')}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                deleteButtonTooltipMessage: 'Clear cinema filter',
+                onDeleted: () {
+                  setState(_selectedCinemas.clear);
+                  _savePreferences();
+                },
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
