@@ -68,6 +68,7 @@ class _MovieListScreenState extends State<MovieListScreen>
   String? _selectedDateStr; // null = no filter
   bool _lateShowsOnly = false; // only shows starting at or after 21:30
   String _searchQuery = '';
+  bool _searchOpen = false;
   final TextEditingController _searchController = TextEditingController();
   late TabController _tabController;
 
@@ -168,6 +169,51 @@ class _MovieListScreenState extends State<MovieListScreen>
         _favoriteMovieTitles = favorites.map((m) => m.movie.title).toSet();
       });
     }
+  }
+
+  /// Flips the heart at once, then saves. A failed save puts the heart back
+  /// and says so; a successful one confirms, with Undo when removing.
+  Future<void> _toggleFavorite(MovieAvailability movieAvail) async {
+    final title = movieAvail.movie.title;
+    final messenger = ScaffoldMessenger.of(context);
+    final wasFavorite = _favoriteMovieTitles.contains(title);
+
+    void show(bool favorite) => setState(() {
+      favorite
+          ? _favoriteMovieTitles.add(title)
+          : _favoriteMovieTitles.remove(title);
+    });
+
+    show(!wasFavorite);
+    try {
+      await _favoritesService.toggleFavorite(movieAvail);
+    } catch (e) {
+      debugPrint('Saving favorite failed: $e');
+      if (!mounted) return;
+      show(wasFavorite);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text("Couldn't save favorite. Try again.")),
+        );
+      return;
+    }
+    if (!mounted) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            wasFavorite ? 'Removed from favorites' : 'Added to favorites',
+          ),
+          action: wasFavorite
+              ? SnackBarAction(
+                  label: 'Undo',
+                  onPressed: () => _toggleFavorite(movieAvail),
+                )
+              : null,
+        ),
+      );
   }
 
   List<String> _getAvailableDates(List<MovieAvailability> movies) {
@@ -334,249 +380,115 @@ class _MovieListScreenState extends State<MovieListScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Movies'),
-        actions: [
-          if (_nowShowingLoad.data != null || _comingSoonLoad.data != null)
-            IconButton(
-              icon: const Icon(Icons.filter_list),
-              onPressed: () => _showCinemaFilterDialog(
-                _getUniqueCinemas([
-                  ...?_nowShowingLoad.data,
-                  ...?_comingSoonLoad.data,
-                ]),
-              ),
-            ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _refreshMovies,
-          ),
-          IconButton(
-            icon: const Icon(Icons.favorite),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const FavoritesScreen(),
-                ),
-              ).then((_) => _loadFavorites());
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.settings),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) =>
-                      SettingsScreen(themeController: widget.themeController),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-      body: Builder(
-        builder: (context) {
-          final nowShowingAll = _nowShowingLoad.data ?? const [];
-          final comingSoonAll = _comingSoonLoad.data ?? const [];
-
-          final availableDates = _getAvailableDates(nowShowingAll);
-          final nowShowing = _filterMovies(
-            nowShowingAll,
-            applyDateFilter: true,
-          );
-          final comingSoon = _filterMovies(comingSoonAll);
-
-          // Both lists loaded but nothing to show: replace the screen.
-          if (_nowShowingLoad.data != null &&
-              _comingSoonLoad.data != null &&
-              nowShowing.isEmpty &&
-              comingSoon.isEmpty) {
-            if (_searchQuery.isNotEmpty) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text('No movies found for "$_searchQuery"'),
-                    const SizedBox(height: 16),
-                    ElevatedButton.icon(
+      // One header for every state: app bar (title + actions) with pinned,
+      // text-only tabs. No hard-coded heights, so it never changes size
+      // between tabs. Loading, error and empty states render in the body.
+      body: NestedScrollView(
+        headerSliverBuilder: (context, innerBoxIsScrolled) => [
+          SliverAppBar(
+            pinned: true,
+            automaticallyImplyLeading: false,
+            title: _searchOpen
+                ? TextField(
+                    controller: _searchController,
+                    autofocus: true,
+                    textInputAction: TextInputAction.search,
+                    decoration: const InputDecoration(
+                      hintText: 'Search movies...',
+                      border: InputBorder.none,
+                    ),
+                    onChanged: (value) => setState(() => _searchQuery = value),
+                  )
+                : const Text(
+                    'CineMilano',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+            actions: _searchOpen
+                ? [
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      tooltip: 'Close search',
+                      onPressed: _closeSearch,
+                    ),
+                  ]
+                : [
+                    IconButton(
+                      icon: const Icon(Icons.search),
+                      tooltip: 'Search',
+                      onPressed: () => setState(() => _searchOpen = true),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.filter_list),
+                      tooltip: 'Filter by cinema',
+                      onPressed:
+                          _nowShowingLoad.data == null &&
+                              _comingSoonLoad.data == null
+                          ? null
+                          : () => _showCinemaFilterDialog(
+                              _getUniqueCinemas([
+                                ...?_nowShowingLoad.data,
+                                ...?_comingSoonLoad.data,
+                              ]),
+                            ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.refresh),
+                      tooltip: 'Refresh',
+                      onPressed: _refreshMovies,
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.favorite),
+                      tooltip: 'Favorites',
                       onPressed: () {
-                        setState(() {
-                          _searchController.clear();
-                          _searchQuery = '';
-                        });
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const FavoritesScreen(),
+                          ),
+                        ).then((_) => _loadFavorites());
                       },
-                      icon: const Icon(Icons.clear),
-                      label: const Text('Clear Search'),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.settings),
+                      tooltip: 'Settings',
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => SettingsScreen(
+                              themeController: widget.themeController,
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ],
-                ),
-              );
-            }
-            return const Center(
-              child: Text('No movies found for this filter.'),
-            );
-          }
-
-          return NestedScrollView(
-            headerSliverBuilder: (context, innerBoxIsScrolled) {
-              return [
-                SliverAppBar(
-                  expandedHeight: _tabController.index == 0 ? 200.0 : 150.0,
-                  floating: true,
-                  pinned: false,
-                  snap: true,
-                  automaticallyImplyLeading: false,
-                  flexibleSpace: FlexibleSpaceBar(
-                    background: SafeArea(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Search bar
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8.0,
-                              vertical: 4.0,
-                            ),
-                            child: TextField(
-                              controller: _searchController,
-                              decoration: InputDecoration(
-                                hintText: 'Search movies...',
-                                prefixIcon: const Icon(Icons.search),
-                                suffixIcon: _searchQuery.isNotEmpty
-                                    ? IconButton(
-                                        icon: const Icon(Icons.clear),
-                                        onPressed: () {
-                                          setState(() {
-                                            _searchController.clear();
-                                            _searchQuery = '';
-                                          });
-                                        },
-                                      )
-                                    : null,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 12,
-                                ),
-                                filled: true,
-                                fillColor: Theme.of(
-                                  context,
-                                ).scaffoldBackgroundColor,
-                              ),
-                              onChanged: (value) {
-                                setState(() {
-                                  _searchQuery = value;
-                                });
-                              },
-                            ),
-                          ),
-                          // Date chips — Now Showing tab only
-                          if (_tabController.index == 0 &&
-                              availableDates.isNotEmpty)
-                            SizedBox(
-                              height: 40,
-                              child: ListView(
-                                scrollDirection: Axis.horizontal,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                ),
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.only(right: 6),
-                                    child: FilterChip(
-                                      avatar: const Icon(
-                                        Icons.nightlight_round,
-                                        size: 18,
-                                      ),
-                                      label: const Text('From 21:30'),
-                                      tooltip:
-                                          'Only shows starting at 21:30 or later',
-                                      selected: _lateShowsOnly,
-                                      showCheckmark: false,
-                                      onSelected: (value) => setState(() {
-                                        _lateShowsOnly = value;
-                                        _savePreferences();
-                                      }),
-                                    ),
-                                  ),
-                                  Padding(
-                                    padding: const EdgeInsets.only(right: 6),
-                                    child: ChoiceChip(
-                                      label: const Text('All'),
-                                      selected: _selectedDateStr == null,
-                                      onSelected: (_) => setState(() {
-                                        _selectedDateStr = null;
-                                        _savePreferences();
-                                      }),
-                                    ),
-                                  ),
-                                  ...availableDates.map(
-                                    (d) => Padding(
-                                      padding: const EdgeInsets.only(right: 6),
-                                      child: ChoiceChip(
-                                        label: Text(_formatDateChip(d)),
-                                        selected: _selectedDateStr == d,
-                                        onSelected: (_) => setState(() {
-                                          _selectedDateStr = d;
-                                          _savePreferences();
-                                        }),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          // Tab bar
-                          TabBar(
-                            controller: _tabController,
-                            tabs: const [
-                              Tab(
-                                text: 'Now Showing',
-                                icon: Icon(Icons.play_circle_outline),
-                              ),
-                              Tab(
-                                text: 'Coming Soon',
-                                icon: Icon(Icons.upcoming),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                if (_selectedCinemas.isNotEmpty)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8.0,
-                        vertical: 4.0,
-                      ),
-                      child: Chip(
-                        label: Text(
-                          'Filtering by: ${_selectedCinemas.length} cinemas',
-                        ),
-                        onDeleted: () {
-                          setState(() {
-                            _selectedCinemas.clear();
-                          });
-                          _savePreferences();
-                        },
-                      ),
-                    ),
-                  ),
-              ];
-            },
-            body: TabBarView(
+            bottom: TabBar(
               controller: _tabController,
-              children: [_buildTab(0, nowShowing), _buildTab(1, comingSoon)],
+              tabs: const [
+                Tab(text: 'Now Showing'),
+                Tab(text: 'Coming Soon'),
+              ],
             ),
-          );
-        },
+          ),
+          // Filter row slot (date, late show, and later the Cinemas
+          // control): ticket #26 builds its pinned row here, under the tabs.
+          SliverToBoxAdapter(child: _buildFilterRow()),
+        ],
+        body: TabBarView(
+          controller: _tabController,
+          children: [
+            _buildTab(
+              0,
+              _filterMovies(
+                _nowShowingLoad.data ?? const [],
+                applyDateFilter: true,
+              ),
+            ),
+            _buildTab(1, _filterMovies(_comingSoonLoad.data ?? const [])),
+          ],
+        ),
       ),
     );
   }
@@ -598,6 +510,87 @@ class _MovieListScreenState extends State<MovieListScreen>
     return RefreshIndicator(
       onRefresh: () => _loadTab(tab),
       child: _buildMovieGrid(movies, key),
+    );
+  }
+
+  void _closeSearch() {
+    setState(() {
+      _searchOpen = false;
+      _searchController.clear();
+      _searchQuery = '';
+    });
+  }
+
+  /// Date / late-show chips (Now Showing only) and the active-cinema chip.
+  Widget _buildFilterRow() {
+    return Builder(
+      builder: (context) {
+        final availableDates = _getAvailableDates(
+          _nowShowingLoad.data ?? const [],
+        );
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_tabController.index == 0 && availableDates.isNotEmpty)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Row(
+                  children: [
+                    FilterChip(
+                      avatar: const Icon(Icons.nightlight_round, size: 18),
+                      label: const Text('From 21:30'),
+                      tooltip: 'Only shows starting at 21:30 or later',
+                      selected: _lateShowsOnly,
+                      showCheckmark: false,
+                      onSelected: (value) => setState(() {
+                        _lateShowsOnly = value;
+                        _savePreferences();
+                      }),
+                    ),
+                    const SizedBox(width: 6),
+                    ChoiceChip(
+                      label: const Text('All'),
+                      selected: _selectedDateStr == null,
+                      onSelected: (_) => setState(() {
+                        _selectedDateStr = null;
+                        _savePreferences();
+                      }),
+                    ),
+                    for (final d in availableDates) ...[
+                      const SizedBox(width: 6),
+                      ChoiceChip(
+                        label: Text(_formatDateChip(d)),
+                        selected: _selectedDateStr == d,
+                        onSelected: (_) => setState(() {
+                          _selectedDateStr = d;
+                          _savePreferences();
+                        }),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            if (_selectedCinemas.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8.0,
+                  vertical: 4.0,
+                ),
+                child: Chip(
+                  label: Text(
+                    'Filtering by: ${_selectedCinemas.length} cinemas',
+                  ),
+                  onDeleted: () {
+                    setState(() => _selectedCinemas.clear());
+                    _savePreferences();
+                  },
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 
@@ -636,10 +629,7 @@ class _MovieListScreenState extends State<MovieListScreen>
                 : null,
             topLeft: FavoriteHeart(
               isFavorite: _favoriteMovieTitles.contains(movie.title),
-              onTap: () async {
-                await _favoritesService.toggleFavorite(movieAvail);
-                await _loadFavorites();
-              },
+              onTap: () => _toggleFavorite(movieAvail),
             ),
             onTap: () {
               Navigator.push(

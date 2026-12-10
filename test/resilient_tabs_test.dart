@@ -214,6 +214,8 @@ void main() {
     testWidgets('refresh keeps the search query', (tester) async {
       final source = FakeMovieSource(current: [dune, movieAt('Heat')]);
       await pumpMovieList(tester, source: source);
+      await tester.tap(find.byIcon(Icons.search));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Dun');
       await tester.pump();
       await tester.tap(find.byIcon(Icons.refresh));
