@@ -157,11 +157,21 @@ class _CinemaAvailabilityScreenState extends State<CinemaAvailabilityScreen> {
                     return CinemaGroupCard(
                       cinemaName: cinemaName,
                       availabilities: groupedCinemas[cinemaName]!,
-                      expanded: _expandedCinemas[cinemaName] ?? false,
+                      expanded:
+                          _expandedCinemas[cinemaName] ??
+                          (cinemaNames.length == 1 ||
+                              CinemaGroupCard.hasScreeningToday(
+                                groupedCinemas[cinemaName]!,
+                              )),
                       onToggle: () {
+                        final current =
+                            _expandedCinemas[cinemaName] ??
+                            (cinemaNames.length == 1 ||
+                                CinemaGroupCard.hasScreeningToday(
+                                  groupedCinemas[cinemaName]!,
+                                ));
                         setState(() {
-                          _expandedCinemas[cinemaName] =
-                              !(_expandedCinemas[cinemaName] ?? false);
+                          _expandedCinemas[cinemaName] = !current;
                         });
                       },
                       onLaunchUrl: _launchUrl,
