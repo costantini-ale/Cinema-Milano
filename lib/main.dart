@@ -14,8 +14,13 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Dates follow the device locale (e.g. "sab 14 mar" on an Italian phone).
   final locale = PlatformDispatcher.instance.locale.toString();
-  await initializeDateFormatting(locale);
-  Intl.defaultLocale = locale;
+  try {
+    await initializeDateFormatting(locale);
+    Intl.defaultLocale = locale;
+  } catch (_) {
+    await initializeDateFormatting('en');
+    Intl.defaultLocale = 'en';
+  }
   Workmanager().initialize(
     callbackDispatcher,
     isInDebugMode: true, // Set to false in production
