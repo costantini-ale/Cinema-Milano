@@ -612,7 +612,7 @@ class _MovieListScreenState extends State<MovieListScreen>
         key: PageStorageKey(key),
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(8.0),
-        gridDelegate: PosterCard.gridDelegate,
+        gridDelegate: PosterCard.gridDelegateOf(context),
         itemCount: movies.length,
         itemBuilder: (context, index) {
           final movieAvail = movies[index];

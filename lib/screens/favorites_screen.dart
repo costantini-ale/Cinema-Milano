@@ -47,7 +47,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
 
           return GridView.builder(
             padding: const EdgeInsets.all(8.0),
-            gridDelegate: PosterCard.gridDelegate,
+            gridDelegate: PosterCard.gridDelegateOf(context, subtitleLines: 0),
             itemCount: movies.length,
             itemBuilder: (context, index) {
               final movieAvail = movies[index];
